@@ -8,6 +8,8 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
+  "beets",
+  "factory-boy",
   "pytest",
 ]
 
@@ -20,3 +22,8 @@ packages = ["src/smart-playlists"]
 
 [tool.pyright]
 extraPaths = ["./src"]
+
+[tool.pytest.ini_options]
+markers = [
+    "factory_test",
+]

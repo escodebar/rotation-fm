@@ -1,5 +1,7 @@
 {pkgs, ...}: let
   python = pkgs.python3.withPackages (ps: [
+    ps.beets-minimal
+    ps.factory-boy
     ps.pytest
   ]);
 in

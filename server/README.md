@@ -11,4 +11,12 @@ plays the audio, and holds the generated playlists.
 - **Playlists:** the generated smart playlists are saved as MPD *stored
   playlists*, so they appear in every client.
 
-This folder will hold the MPD configuration (`mpd.conf`) and how to deploy it.
+## Setup
+
+[`mpd.conf`](mpd.conf) is an example configuration; adjust the paths and the
+audio output. The other components reach MPD through `MPD_HOST` and
+`MPD_PORT`, like `mpc` does.
+
+MPD 0.24 or newer is recommended: it records when files were added to the
+library, which To Discover and To Refurbish rely on. Older versions work too,
+using the files' modification time instead.

@@ -19,53 +19,72 @@ A different way to experience music
 Ownership of music
 : If for some reason one of my albums is not available on one of the streaming platforms, I will be missing something. With this set of smart playlists I can determine which music is really valuable to me and use it as a filter to later buy it on vinyl.
 
-## Commands
+## How it works
+
+```
+ MPD client ──controls──▶ MPD ◀──── listener ────▶ events.db
+ (any)                   (server)   records what      │
+                            ▲       you play          │
+                            └──── smart-playlists ◀───┘
+                                  update: saves the playlists
+```
+
+| Component                          | What it does                                                    |
+|------------------------------------|-----------------------------------------------------------------|
+| [server](server/README.md)         | MPD: your library, playback, and the saved smart playlists      |
+| [listener](listener/README.md)     | Records which tracks you play, finish or interrupt              |
+| [database](database/README.md)     | SQLite file holding that playback history                       |
+| [playlists](playlists/README.md)   | Turns the history into the [available playlists](playlists/README.md#available-playlists) |
+| [client](client/README.md)         | Any MPD client; the playlists show up there                     |
+
+## Usage
 
 ```docopt
 Smart Playlists.
 
 Usage:
   smart-playlists update [<name>]
+  smart-playlists listen
+  smart-playlists (-h | --help)
+  smart-playlists --version
 
 Options:
   -h --help     Show this screen.
   --version     Show version.
-
 ```
 
-If a name is not provided, all smart playlists are created/updated.
+- `listen` runs the [listener](listener/README.md); keep it running as a service.
+- `update` (re)builds the [smart playlists](playlists/README.md). If a name is
+  not provided, all smart playlists are updated. Names are matched loosely:
+  `to-discover` and `"To Discover"` both work.
 
-## Definitions
+The playlists only fill up as listening history is recorded, so start the
+listener first.
 
-- An album counts as played, if it was listened to from start to end.
-- An album counts as skipped, if while playing it, I chose to play a different album
-- Most played is based on full plays
+### Configuration
 
-## Available Playlists
+| Environment variable  | Default                                    |
+|-----------------------|--------------------------------------------|
+| `MPD_HOST`            | `localhost` (`password@host` also works)   |
+| `MPD_PORT`            | `6600`                                     |
+| `SMART_PLAYLISTS_DB`  | `~/.local/share/smart-playlists/events.db` |
 
-To Discover
-: contains all the albums added in the past month which were not played yet.
+### Installation
 
-To Refurbish
-: contains all the albums added in the past 3 months which were skipped at least once and up to 3 times.
+```bash
+pipx install git+https://github.com/escodebar/smart-playlists
+```
 
-To Delete
-: contains all the albums which were skipped more than 3 times in the past month.
+Then set up the listener service and the daily update, see
+[listener](listener/README.md#running-it) and
+[playlists](playlists/README.md#running-it).
 
-Flavor of the Month
-: Contains the most played albums from the past month
+## Development
 
-Flavor of the Season
-: Contains the most played albums from the past 3 months
+```bash
+nix develop   # or: direnv allow
+pytest
+```
 
-Flavor of the Year
-: Contains the most played albums from the past year
-
-Top 10
-: Contains the 10 most played albums
-
-Top 50
-: Contains the 50 most played albums
-
-Top 250
-: Contains the 250 most played albums
+The end-to-end tests start a real MPD with generated silent tracks; they are
+skipped when `mpd` or `ffmpeg` is missing.

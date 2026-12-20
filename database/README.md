@@ -8,10 +8,10 @@ command reads it to work out album plays and skips.
 
 Only facts are stored ("this track started / finished / was interrupted at this
 time"). Whether an album counts as *played* or *skipped* is derived at query
-time from the [definitions in the main README](../README.md#definitions).
+time from the [definitions](../playlists/README.md#definitions).
 If a definition changes later, the whole history is re-evaluated with it.
 
-## Events (draft)
+## Events
 
 | Field       | Meaning                                                        |
 |-------------|----------------------------------------------------------------|
@@ -29,5 +29,9 @@ If a definition changes later, the whole history is re-evaluated with it.
 
 ## Location
 
-Configurable; defaults to the platform's data directory, e.g.
-`~/.local/share/smart-playlists/events.db`.
+`~/.local/share/smart-playlists/events.db` (or `$XDG_DATA_HOME/...`); set
+`SMART_PLAYLISTS_DB` to use another file. It is created on first use.
+
+## Code
+
+`src/smart_playlists/database.py`.

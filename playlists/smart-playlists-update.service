@@ -1,0 +1,8 @@
+# systemd user unit, started daily by smart-playlists-update.timer.
+[Unit]
+Description=Update the smart playlists in MPD
+After=mpd.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/smart-playlists update

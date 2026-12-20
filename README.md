@@ -71,6 +71,17 @@ listener first.
 
 ### Installation
 
+With Nix:
+
+```bash
+nix profile install github:escodebar/smart-playlists
+```
+
+or try it without installing: `nix run github:escodebar/smart-playlists -- update`.
+The dev shell (`nix develop` / direnv) also puts `smart-playlists` on the path.
+
+Without Nix:
+
 ```bash
 pipx install git+https://github.com/escodebar/smart-playlists
 ```

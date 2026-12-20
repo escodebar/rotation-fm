@@ -35,7 +35,10 @@ component; the component folders hold the docs and deployment files.
 ## Development
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
-`.envrc`): `nix develop` or `direnv allow`. Then `pytest`.
+`.envrc`): `nix develop` or `direnv allow`. Then `pytest`. The shell also
+provides the packaged `smart-playlists` command (built from `package.nix`;
+re-enter the shell to pick up code changes) and `mpd`, `mpc`, `ffmpeg`.
+`nix build` builds the package and runs the test suite.
 
 Without Nix (Python >= 3.12): install `docopt-ng python-mpd2 pytest`, then
 `python -m pytest`. Tests in `tests/test_with_mpd.py` start a real MPD and need

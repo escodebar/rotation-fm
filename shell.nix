@@ -1,4 +1,5 @@
 {pkgs, ...}: let
+  smart-playlists = pkgs.callPackage ./package.nix {};
   python = pkgs.python3.withPackages (ps: [
     ps.docopt-ng
     ps.pytest
@@ -7,6 +8,7 @@
 in
   pkgs.mkShell {
     packages = [
+      smart-playlists
       python
       # For the end-to-end tests and for trying things out locally.
       pkgs.ffmpeg

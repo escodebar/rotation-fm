@@ -45,5 +45,18 @@ buy it on vinyl.
 |-----------------------|--------------------------------------------|
 | `MPD_HOST`            | `localhost` (`password@host` also works)   |
 | `MPD_PORT`            | `6600`                                     |
-| `PLAYLISTS_DIR`       | TBD                                        |
+| `PLAYLISTS_DIR`       | `~/.local/share/mpd/playlists`             |
+| `LISTENING_HISTORY_URL` | `http://localhost:8737`                  |
+| `LISTENING_HISTORY_DB`  | `~/.local/share/oldaq-music/listening-history.db` |
+| `BEETSDIR`            | `~/.config/beets`                          |
 
+### Running it
+
+In the dev shell (`nix develop` or `direnv allow`), with MPD running and beets
+configured (see [music-library](music-library/README.md)):
+
+```bash
+listening-history     # keep running
+listening-tracker     # keep running
+smart-playlists       # whenever you want fresh playlists
+```

@@ -9,7 +9,9 @@ intent, definitions and the list of playlists.
   expect to interact with the system; the code is implemented to match. When
   docs and code disagree, the docs win; ask before changing documented behavior.
 - If the docs are ambiguous or contradictory, ask instead of guessing.
-- Keep changes small and reviewable, direct on main
+- Keep changes small and reviewable, committed directly on main.
+- Spike and stabilize: no tests until the domain is understood. Verify by
+  running the system (see README, "Running it").
 
 ## Architecture
 
@@ -19,13 +21,19 @@ Decisions so far:
 
 - Playback is recorded at the server (MPD), never in a client.
 - The listening-history stores raw track events; album plays and skips are
-  derived at query time from the README's definitions.
+  derived at query time from the definitions in `playlist-generator/README.md`.
+- Components talk through MPD, the beets library and the listening history's
+  HTTP API; how the history stores events is an implementation detail.
+- Playlists are written as `.m3u` files with absolute paths.
 
-Code lives in one Python package, using a `oldaq.music` namespace, with a
-module per component (for example `oldaq.music.playlist_generator`; the
-component folders hold the docs and deployment files.
+This is a monorepo of subsystems. Each component folder is its own Python
+project (`pyproject.toml`) holding its docs and code, in the `oldaq.music`
+namespace: e.g. `playlist-generator/oldaq/music/playlist_generator/`. Don't add
+`__init__.py` to `oldaq/` or `oldaq/music/` (implicit namespace packages).
 
 ## Development
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
-`.envrc`): `nix develop` or `direnv allow`. 
+`.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
+`PYTHONPATH` and provides the `listening-history`, `listening-tracker` and
+`smart-playlists` commands, plus `beet`, `mpd` and `mpc`.

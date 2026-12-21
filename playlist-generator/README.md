@@ -2,7 +2,8 @@
 
 `smart-playlists [<name>]` builds the smart playlists from the recorded
 [listening history](../listening-history/README.md) and saves them in
-`$PLAYLIST_DIR`, where every client can play them. Running it again replaces
+`$PLAYLISTS_DIR` as `.m3u` files (one per playlist, absolute paths), where
+every client can play them. Running it again replaces
 them with fresh results.
 
 ## Definitions
@@ -39,3 +40,23 @@ Top 50
 
 Top 250
 : Contains the 250 most played albums
+
+## Running it
+
+```bash
+smart-playlists            # all playlists
+smart-playlists to-discover -v   # one playlist, listing its albums
+```
+
+Albums come from the [music library](../music-library/README.md) (beets),
+plays and skips from the [listening history](../listening-history/README.md).
+Point `PLAYLISTS_DIR` at MPD's `playlist_directory` and the playlists show up
+in every MPD client.
+
+## Configuration
+
+| Environment variable    | Default                          |
+|-------------------------|----------------------------------|
+| `PLAYLISTS_DIR`         | `~/.local/share/mpd/playlists`   |
+| `LISTENING_HISTORY_URL` | `http://localhost:8737`          |
+| `BEETSDIR`              | beets' own default (`~/.config/beets`) |

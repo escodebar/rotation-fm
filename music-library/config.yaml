@@ -1,0 +1,18 @@
+# Example beets configuration (~/.config/beets/config.yaml).
+# `directory` must be the same folder as MPD's music_directory.
+directory: ~/Music
+library: ~/.local/share/beets/library.db
+
+import:
+  move: yes         # file imported albums into `directory`
+
+paths:
+  default: $albumartist/$album%aunique{}/$disc0$track $title
+  singleton: Non-Album/$artist/$title
+  comp: Compilations/$album%aunique{}/$disc0$track $title
+
+plugins: mpdupdate  # tells MPD to rescan after each import
+
+mpd:
+  host: localhost
+  port: 6600

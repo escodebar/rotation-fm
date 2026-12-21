@@ -8,6 +8,7 @@ from urllib.request import urlopen
 import argparse
 import json
 import os
+import random
 import re
 import sys
 
@@ -175,6 +176,11 @@ def main(argv=None):
         description="Write the smart playlists as m3u files to $PLAYLISTS_DIR.",
     )
     parser.add_argument("name", nargs="?", help="only this playlist (default: all)")
+    parser.add_argument(
+        "--shuffle",
+        action="store_true",
+        help="shuffle the order of the albums (tracks stay in album order)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="list the albums")
     args = parser.parse_args(argv)
 
@@ -195,6 +201,8 @@ def main(argv=None):
     now = datetime.now(timezone.utc)
     for name in names:
         selected = PLAYLISTS[name](list(albums.values()), now)
+        if args.shuffle:
+            random.shuffle(selected)
         path = write_m3u(directory, name, selected)
         print(f"{name}: {len(selected)} albums -> {path}")
         if args.verbose:

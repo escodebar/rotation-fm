@@ -46,7 +46,13 @@ Top 250
 ```bash
 smart-playlists            # all playlists
 smart-playlists to-discover -v   # one playlist, listing its albums
+smart-playlists --shuffle  # albums in random order
 ```
+
+Without `--shuffle`, albums are in the playlist's own order: newest first for
+To Discover and To Refurbish, most skipped first for To Delete, most played
+first for the others. With `--shuffle`, the albums are shuffled as a whole:
+tracks stay in album order. Each run shuffles anew.
 
 Albums come from the [music library](../music-library/README.md) (beets),
 plays and skips from the [listening history](../listening-history/README.md).

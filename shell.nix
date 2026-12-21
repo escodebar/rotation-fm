@@ -1,18 +1,23 @@
 {pkgs, ...}: let
   python = pkgs.python3.withPackages (ps: [
-    ps.docopt-ng
-    ps.pytest
-    ps.python-mpd2
+    ps.beets-minimal # music-library; the playlist-generator reads its database
+    ps.python-mpd2 # listening-tracker
   ]);
+  # Run the components from this checkout (PYTHONPATH is set in shellHook).
+  command = name: module:
+    pkgs.writeShellScriptBin name ''exec ${python}/bin/python -m ${module} "$@"'';
 in
   pkgs.mkShell {
     packages = [
       python
-      # For the end-to-end tests and for trying things out locally.
-      pkgs.ffmpeg
+      (command "listening-history" "oldaq.music.listening_history")
+      (command "listening-tracker" "oldaq.music.listening_tracker")
+      (command "smart-playlists" "oldaq.music.playlist_generator")
       pkgs.mpc
       pkgs.mpd
     ];
     shellHook = ''
+      root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+      export PYTHONPATH="$root/listening-history:$root/listening-tracker:$root/playlist-generator''${PYTHONPATH:+:$PYTHONPATH}"
     '';
   }

@@ -32,8 +32,8 @@ buy it on vinyl.
 ## How it works
 
 ```
- client ───────────────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
- (mpc)                   (mpd)              records what                   │
+ clients ──────────────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
+ (dj, mpc)               (mpd)              records what                   │
                             ▲               you play                       │
                             └──── playlist-generator ◀─────────────────────┘
                                   creates playlists
@@ -58,5 +58,10 @@ configured (see [music-library](music-library/README.md)):
 ```bash
 listening-history     # keep running
 listening-tracker     # keep running
-smart-playlists       # whenever you want fresh playlists
+dj play to-discover   # regenerate a playlist and play it
+dj skip               # next album
+dj queue "Some Album" # play an album after the current one
 ```
+
+See [dj](clients/dj/README.md); `smart-playlists` regenerates playlists
+without playing them.

@@ -6,3 +6,5 @@ playlists show up in every client as MPD playlists.
 
 - [dj](dj/README.md): play the smart playlists album by album from the
   command line.
+- [telegram-bot](telegram-bot/README.md): the same from your phone, through
+  Telegram.

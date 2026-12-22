@@ -33,7 +33,7 @@ buy it on vinyl.
 
 ```
  clients ──────────────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
- (dj, mpc)               (mpd)              records what                   │
+ (dj, telegram, mpc)     (mpd)              records what                   │
                             ▲               you play                       │
                             └──── playlist-generator ◀─────────────────────┘
                                   creates playlists
@@ -64,4 +64,5 @@ dj queue "Some Album" # play an album after the current one
 ```
 
 See [dj](clients/dj/README.md); `smart-playlists` regenerates playlists
-without playing them.
+without playing them. To do the same from your phone, run the
+[Telegram bot](clients/telegram-bot/README.md).

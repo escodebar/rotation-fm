@@ -85,6 +85,11 @@ def play(client, name, shuffle):
     print(f"Playing {playlist}: {album_name(client.currentsong())}")
 
 
+def playlists(client):
+    for name in sorted(p["playlist"] for p in client.listplaylists()):
+        print(name)
+
+
 def skip(client):
     end = current_album_end(client)
     if end is None:
@@ -130,6 +135,7 @@ def main(argv=None):
     play_parser.add_argument("playlist", help="e.g. to-discover or 'Top 10'")
     play_parser.add_argument("--shuffle", action="store_true", help="shuffle the albums")
     commands.add_parser("skip", help="skip to the next album")
+    commands.add_parser("playlists", help="list the playlists MPD knows")
     queue_parser = commands.add_parser("queue", help="play an album after the current one")
     queue_parser.add_argument("album", help="album title (or part of it)")
     args = parser.parse_args(argv)
@@ -137,6 +143,8 @@ def main(argv=None):
     client = connect()
     if args.command == "play":
         play(client, args.playlist, args.shuffle)
+    elif args.command == "playlists":
+        playlists(client)
     elif args.command == "skip":
         skip(client)
     else:

@@ -8,6 +8,7 @@ dj play <playlist-name> --shuffle   # ... with the albums in random order
 dj skip                     # skip to the next album in the playlist
 dj queue <album-name>       # play this album after the current one,
                             # then continue with the playlist
+dj playlists                # list the playlists MPD knows
 ```
 
 - `play` runs the [playlist generator](../../playlist-generator/README.md) for

@@ -11,7 +11,9 @@ paths:
   singleton: Non-Album/$artist/$title
   comp: Compilations/$album%aunique{}/$disc0$track $title
 
-plugins: mpdupdate  # tells MPD to rescan after each import
+# Listing plugins replaces beets' default list, so name musicbrainz too:
+# without it, beets has nothing to match albums against.
+plugins: musicbrainz mpdupdate  # mpdupdate tells MPD to rescan after each import
 
 mpd:
   host: localhost

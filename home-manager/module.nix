@@ -10,6 +10,11 @@
   mpd = config.services.mpd;
   pkgSet = packages.${pkgs.stdenv.hostPlatform.system};
 
+  # Setting beets' plugins replaces its default list, which holds musicbrainz.
+  beets = config.programs.beets.settings;
+  beetsPlugins = lib.concatMap (p: lib.splitString " " p) (lib.toList (beets.plugins or ["musicbrainz"]));
+  beetsHasMusicBrainz = lib.elem "musicbrainz" beetsPlugins || (beets.musicbrainz.enabled or false) == true;
+
   mpdHost =
     if cfg.mpd.host != null
     then cfg.mpd.host
@@ -148,7 +153,9 @@ in {
         config.programs.beets.enable
         && (config.programs.beets.settings.directory or null) != mpd.musicDirectory
       )
-      "services.rotation-fm: programs.beets.settings.directory should be services.mpd.musicDirectory (${mpd.musicDirectory}), or tracks can't be matched.";
+      "services.rotation-fm: programs.beets.settings.directory should be services.mpd.musicDirectory (${mpd.musicDirectory}), or tracks can't be matched."
+      ++ lib.optional (config.programs.beets.enable && !beetsHasMusicBrainz)
+      "services.rotation-fm: programs.beets.settings.plugins replaces beets' default plugins and lacks \"musicbrainz\": imports will find no matching releases. Add it: programs.beets.settings.plugins = [\"musicbrainz\"];";
 
     home.packages = [commands.dj commands.smart-playlists];
 

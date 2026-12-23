@@ -29,6 +29,7 @@ modules, then:
       audio_output {
         type "alsa"
         name "Speakers"
+        device "plughw:CARD=PCH,DEV=0" # yours: aplay -L | grep plughw
       }
     '';
   };
@@ -54,7 +55,10 @@ modules, then:
 ```
 
 Play straight to the sound card (ALSA, as above): unlike PipeWire or
-PulseAudio, it doesn't need anyone to be logged in.
+PulseAudio, it doesn't need anyone to be logged in. Name the card's device:
+when PipeWire's ALSA support is on (`services.pipewire.alsa.enable`), ALSA's
+default device is PipeWire, not the card. While someone uses the same card
+from a desktop session, MPD and the desktop compete for it.
 
 ## Run it on a box nobody logs into
 

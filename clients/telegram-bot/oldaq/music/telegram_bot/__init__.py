@@ -266,7 +266,14 @@ def main():
         log.warning("No allowed users: the bot only tells people their user id")
     bot = Telegram(token, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"))
     asker = Asker(bot, sorted(allowed))
-    bot.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
+    # At boot the network may not be up yet: wait for Telegram instead of failing.
+    while True:
+        try:
+            bot.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
+            break
+        except OSError as error:
+            log.warning("can't reach Telegram yet (%s), retrying in 10s", error)
+            time.sleep(10)
     log.info("waiting for messages")
     offset = None
     while True:

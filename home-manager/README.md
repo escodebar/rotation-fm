@@ -58,7 +58,14 @@ Play straight to the sound card (ALSA, as above): unlike PipeWire or
 PulseAudio, it doesn't need anyone to be logged in. Name the card's device:
 when PipeWire's ALSA support is on (`services.pipewire.alsa.enable`), ALSA's
 default device is PipeWire, not the card. While someone uses the same card
-from a desktop session, MPD and the desktop compete for it.
+from a desktop session, MPD and the desktop compete for it. NixOS turns
+PipeWire on for any graphical desktop (`services.xserver.enable`); on a box
+nobody logs into, turn it off with `services.pipewire.enable = false;`.
+
+MPD's volume control (its mixer) also defaults to ALSA's default device. Name
+the card's mixer (`mixer_device "hw:CARD=…"` and `mixer_control`, see
+`amixer -c <card> scontrols`), or use `mixer_type "software"`, or
+`mixer_type "none"` if you only turn the amplifier's knob.
 
 ## Run it on a box nobody logs into
 

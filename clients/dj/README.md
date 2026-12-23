@@ -14,7 +14,7 @@ dj playlists                # list the playlists MPD knows
 - `play` runs the [playlist generator](../../playlist-generator/README.md) for
   that playlist, replaces MPD's queue with it and starts playing from the
   first album. Random and single mode are turned off so albums play in order.
-  Playlist names are matched loosely: `to-discover` or `"To Discover"`.
+  Playlist names are matched loosely: `flavor-of-the-month` or `"Flavor of the Month"`.
 - `skip` jumps to the first track of the next album in the queue. Skipping
   the last album stops playback. Per the
   [definitions](../../playlist-generator/README.md#definitions), this counts as

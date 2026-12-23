@@ -14,15 +14,6 @@ them with fresh results.
 
 ## Generated Playlists
 
-To Discover
-: contains all the albums added in the past month which were not played yet.
-
-To Refurbish
-: contains all the albums added in the past 3 months which were skipped at least once and up to 3 times.
-
-To Delete
-: contains all the albums which were skipped more than 3 times in the past month.
-
 Flavor of the Month
 : Contains the 5 most played albums from the past month
 
@@ -45,13 +36,12 @@ Top 250
 
 ```bash
 smart-playlists            # all playlists
-smart-playlists to-discover -v   # one playlist, listing its albums
+smart-playlists top-10 -v       # one playlist, listing its albums
 smart-playlists --shuffle  # albums in random order
 ```
 
-Without `--shuffle`, albums are in the playlist's own order: newest first for
-To Discover and To Refurbish, most skipped first for To Delete, most played
-first for the others. With `--shuffle`, the albums are shuffled as a whole:
+Without `--shuffle`, albums are in the playlist's own order: most played
+first. With `--shuffle`, the albums are shuffled as a whole:
 tracks stay in album order. Each run shuffles anew.
 
 Albums come from the [music library](../music-library/README.md) (beets),

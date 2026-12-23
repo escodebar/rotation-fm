@@ -24,7 +24,6 @@ YEAR = timedelta(days=365)
 class Album:
     id: int
     name: str  # "Album Artist - Album", for display
-    added: datetime
     tracks: list  # beets item ids, in album order
     paths: list  # absolute file paths, in album order
     plays: list = field(default_factory=list)  # times of full plays
@@ -50,7 +49,6 @@ def read_library():
         albums[album.id] = Album(
             id=album.id,
             name=f"{album.albumartist} - {album.album}",
-            added=datetime.fromtimestamp(album.added, timezone.utc),
             tracks=[item.id for item in items],
             paths=paths,
         )
@@ -113,21 +111,6 @@ def since(times, start):
     return sum(1 for t in times if t >= start)
 
 
-def to_discover(albums, now):
-    found = [a for a in albums if a.added >= now - MONTH and not a.plays]
-    return sorted(found, key=lambda a: a.added, reverse=True)
-
-
-def to_refurbish(albums, now):
-    found = [a for a in albums if a.added >= now - SEASON and 1 <= len(a.skips) <= 3]
-    return sorted(found, key=lambda a: a.added, reverse=True)
-
-
-def to_delete(albums, now):
-    found = [a for a in albums if since(a.skips, now - MONTH) > 3]
-    return sorted(found, key=lambda a: since(a.skips, now - MONTH), reverse=True)
-
-
 def most_played(limit, period=None):
     def select(albums, now):
         start = now - period if period else datetime.min.replace(tzinfo=timezone.utc)
@@ -139,9 +122,6 @@ def most_played(limit, period=None):
 
 
 PLAYLISTS = {
-    "To Discover": to_discover,
-    "To Refurbish": to_refurbish,
-    "To Delete": to_delete,
     "Flavor of the Month": most_played(5, MONTH),
     "Flavor of the Season": most_played(15, SEASON),
     "Flavor of the Year": most_played(50, YEAR),

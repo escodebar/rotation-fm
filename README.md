@@ -58,7 +58,7 @@ configured (see [music-library](music-library/README.md)):
 ```bash
 listening-history     # keep running
 listening-tracker     # keep running
-dj play to-discover   # regenerate a playlist and play it
+dj play top-10        # regenerate a playlist and play it
 dj skip               # next album
 dj queue "Some Album" # play an album after the current one
 ```

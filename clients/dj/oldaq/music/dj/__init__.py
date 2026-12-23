@@ -132,7 +132,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="dj", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     play_parser = commands.add_parser("play", help="regenerate a smart playlist and play it")
-    play_parser.add_argument("playlist", help="e.g. to-discover or 'Top 10'")
+    play_parser.add_argument("playlist", help="e.g. top-10 or 'Flavor of the Month'")
     play_parser.add_argument("--shuffle", action="store_true", help="shuffle the albums")
     commands.add_parser("skip", help="skip to the next album")
     commands.add_parser("playlists", help="list the playlists MPD knows")

@@ -28,6 +28,9 @@ dj resolve <id> --as-is             # import with the files' own tags
 dj resolve <id> --skip              # leave it, stop asking
 ```
 
+Albums already in the library (same album artist and album) are not imported
+again; they are reported and stay in the incoming folder.
+
 Each incoming folder is imported once: adding more albums to it later only
 imports the new ones. `beet import <folder>` still works for anything else.
 

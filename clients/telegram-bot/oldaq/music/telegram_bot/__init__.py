@@ -174,6 +174,8 @@ def import_summary(output):
     lines += [f"  {name}" for name in report["imported"]]
     if report["pending"]:
         lines.append(f"{len(report['pending'])} I can't place; questions follow.")
+    for path in report.get("duplicates", []):
+        lines.append(f"Already in the library: {path.rstrip('/').rsplit('/', 1)[-1]}")
     lines += [f"Problem: {error}" for error in report["errors"]]
     return "\n".join(lines)
 

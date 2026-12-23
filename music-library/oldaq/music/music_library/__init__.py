@@ -105,9 +105,22 @@ def save_pending(pending):
 # --- beets ----------------------------------------------------------------------
 
 
-def beet(*args):
-    """Run the beets command line (the same beets this module uses)."""
-    return subprocess.run([sys.executable, "-m", "beets", *args], capture_output=True, text=True)
+def beet_import(*args, accept_any_match=False):
+    """Run `beet import` (the package puts its own beets on PATH).
+
+    Albums already in the library are always skipped. With accept_any_match,
+    quiet mode applies the best candidate whatever its score: used when the
+    candidates are limited to the release the user chose.
+    """
+    settings = "import:\n  duplicate_action: skip\n"
+    if accept_any_match:
+        settings += "match:\n  strong_rec_thresh: 1.0\n"
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml") as overlay:
+        overlay.write(settings)
+        overlay.flush()
+        return subprocess.run(
+            ["beet", "-c", overlay.name, "import", *args], capture_output=True, text=True
+        )
 
 
 def open_library():
@@ -178,21 +191,23 @@ def import_new():
     imported albums and the newly pending ones."""
     library = open_library()
     before = album_ids(library)
-    skipped, errors = [], []
+    skipped, duplicates, errors = [], [], []
     for incoming in incoming_folders():
         if not incoming.path.is_dir():
             errors.append(f"{incoming.path} does not exist")
             continue
         with tempfile.NamedTemporaryFile("r", suffix=".log") as log:
             mode = ["-m"] if incoming.move else ["-c", "-M"]
-            result = beet("import", "-q", "-i", "-l", log.name, *mode, str(incoming.path))
+            result = beet_import("-q", "-i", "-l", log.name, *mode, str(incoming.path))
             if result.returncode != 0:
                 errors.append(result.stderr.strip() or f"beet import failed for {incoming.path}")
             for line in log.read().splitlines():
                 action, _, paths = line.partition(" ")
+                # One line per album; several paths are separated by "; ".
                 if action == "skip" and paths:
-                    # One line per album; several paths are separated by "; ".
                     skipped.append(paths.split("; ")[0])
+                elif action.startswith("duplicate") and paths:
+                    duplicates.append(paths.split("; ")[0])
 
     library = open_library()
     imported = album_names(library, album_ids(library) - before)
@@ -205,7 +220,7 @@ def import_new():
                 new.append(entry)
             pending[entry.id] = entry
         save_pending(pending)
-    return imported, new, errors
+    return imported, new, duplicates, errors
 
 
 def resolve(pending_id, release=None, as_is=False):
@@ -222,15 +237,17 @@ def resolve(pending_id, release=None, as_is=False):
             Path(entry.path).is_relative_to(i.path) and i.move for i in incoming_folders()
         )
         mode = ["-m"] if move else ["-c", "-M"]
-        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as accept:
-            # Quiet mode only applies "strong" matches. The candidates are
-            # limited to the chosen release, so accept it whatever its score.
-            accept.write("match:\n  strong_rec_thresh: 1.0\n")
-            accept.flush()
-            choice = ["-A"] if as_is else ["-S", release]
-            result = beet("-c", accept.name, "import", "-q", "-I", *mode, *choice, entry.path)
+        choice = ["-A"] if as_is else ["-S", release]
+        with tempfile.NamedTemporaryFile("r", suffix=".log") as log:
+            result = beet_import("-q", "-I", "-l", log.name, *mode, *choice, entry.path,
+                                 accept_any_match=True)
+            duplicate = any(line.startswith("duplicate") for line in log.read().splitlines())
         library = open_library()
         imported = album_names(library, album_ids(library) - before)
+        if not imported and duplicate:
+            del pending[pending_id]
+            save_pending(pending)
+            return False, f"{entry.path} is already in the library; it stays in the incoming folder."
         if not imported:
             output = (result.stderr + result.stdout).splitlines()
             detail = [line for line in output if line.strip() and "deprecated" not in line][-1:]
@@ -259,10 +276,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "import":
-        imported, new, errors = import_new()
+        imported, new, duplicates, errors = import_new()
         if args.json:
             print(json.dumps({"imported": imported, "pending": [asdict(p) for p in new],
-                              "errors": errors}))
+                              "duplicates": duplicates, "errors": errors}))
         else:
             print(f"Imported {len(imported)} album(s)" + (":" if imported else "."))
             for name in imported:
@@ -271,6 +288,10 @@ def main(argv=None):
                 print(f"{len(new)} album(s) need a decision (no confident match):")
                 for entry in new:
                     print(f"  {entry.id}  {entry.path}")
+            if duplicates:
+                print(f"{len(duplicates)} already in the library (left in the incoming folder):")
+                for path in duplicates:
+                    print(f"  {path}")
             for error in errors:
                 print(f"error: {error}", file=sys.stderr)
         return 1 if errors else 0

@@ -53,24 +53,78 @@ modules, then:
 }
 ```
 
-For a box nobody logs into, play straight to the sound card (ALSA, as above):
-it doesn't depend on a login session.
+Play straight to the sound card (ALSA, as above): unlike PipeWire or
+PulseAudio, it doesn't need anyone to be logged in.
 
-## Start at boot
+## Run it on a box nobody logs into
 
-User services normally start when you log in. To start them at boot without a
-login, and to let them use the sound card without a session, add this to your
-NixOS configuration:
+User services normally start when the user logs in. To start them at boot,
+run Rotation FM as its own user with *linger*: systemd then starts that
+user's services at boot, with no login.
+
+Deploy that user's home-manager configuration from NixOS (home-manager's NixOS
+module), so `nixos-rebuild switch` sets it up; nobody has to log in as the user
+to run `home-manager switch`. In your NixOS configuration:
 
 ```nix
-users.users.me = {
-  linger = true;
-  extraGroups = [ "audio" ];
-};
+{config, inputs, ...}: {
+  imports = [
+    inputs.home-manager.nixosModules.home-manager
+    inputs.sops-nix.nixosModules.sops
+  ];
+
+  users.users.music = {
+    isNormalUser = true;      # a home for MPD's database, beets and the history
+    linger = true;            # start its services at boot, without a login
+    extraGroups = [ "audio" ]; # use the sound card without a session
+    # No password and no SSH keys: nobody logs in as this user.
+  };
+
+  # Decrypted by NixOS at boot, before any user service starts.
+  sops.secrets."rotation-fm/telegram-token".owner = "music";
+
+  home-manager.users.music = {
+    imports = [ inputs.rotation-fm.homeManagerModules.default ];
+    home.stateVersion = "25.11";
+    # services.mpd and programs.beets as above, with /home/music/Music
+    services.rotation-fm = {
+      enable = true;
+      incoming = [{ path = "/srv/incoming"; }];
+      telegramBot = {
+        enable = true;
+        tokenFile = config.sops.secrets."rotation-fm/telegram-token".path;
+        allowedUsers = [ 123456789 ];
+      };
+    };
+  };
+
+  # A folder you copy new albums into from your own account.
+  systemd.tmpfiles.rules = [ "d /srv/incoming 0755 me users -" ];
+}
 ```
 
-Check on them with `systemctl --user status 'rotation-fm-*'` and
-`journalctl --user -u rotation-fm-tracker`.
+Here the secret is decrypted by sops-nix's NixOS module, not its home-manager
+module: the latter would need a decryption key in the `music` user's home.
+
+The incoming folder belongs to you, so the `music` user can read it but not
+delete from it: keep it in copy mode (the default) and clean it up yourself
+after an import. Use `move = true` only for a folder the `music` user owns.
+
+Talk to it through the Telegram bot, or from your account:
+
+```bash
+sudo -iu music dj play top-10
+```
+
+Check on the services:
+
+```bash
+systemctl --user -M music@ status 'rotation-fm-*'
+```
+
+```bash
+sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.service
+```
 
 ## Options
 

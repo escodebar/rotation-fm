@@ -47,4 +47,5 @@ allowed users can make it do anything.
 |--------------------------|-----------------------------------------------|
 | `TELEGRAM_BOT_TOKEN_FILE`| file holding the token (or `TELEGRAM_BOT_TOKEN`) |
 | `TELEGRAM_ALLOWED_USERS` | none: user ids, separated by commas or spaces |
+| `TELEGRAM_ALLOWED_USERS_FILE` | file with more user ids, to keep them out of your configuration |
 | `TELEGRAM_API_URL`       | `https://api.telegram.org`                    |

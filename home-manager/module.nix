@@ -125,6 +125,12 @@ in {
         default = [];
         description = "Telegram user ids allowed to use the bot. Others only get told their id.";
       };
+      allowedUsersFile = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = lib.literalExpression ''config.sops.secrets."rotation-fm/telegram-users".path'';
+        description = "File with more allowed user ids (separated by commas, spaces or lines), to keep them out of the configuration and the Nix store. Read at run time.";
+      };
     };
   };
 
@@ -157,10 +163,13 @@ in {
       rotation-fm-telegram-bot = mkIf cfg.telegramBot.enable (
         service "Rotation FM Telegram bot" commands.telegram-bot {
           Unit.After = ["sops-nix.service" "rotation-fm-history.service"];
-          Service.Environment = [
-            "TELEGRAM_BOT_TOKEN_FILE=${cfg.telegramBot.tokenFile}"
-            "TELEGRAM_ALLOWED_USERS=${lib.concatMapStringsSep "," toString cfg.telegramBot.allowedUsers}"
-          ];
+          Service.Environment =
+            [
+              "TELEGRAM_BOT_TOKEN_FILE=${cfg.telegramBot.tokenFile}"
+              "TELEGRAM_ALLOWED_USERS=${lib.concatMapStringsSep "," toString cfg.telegramBot.allowedUsers}"
+            ]
+            ++ lib.optional (cfg.telegramBot.allowedUsersFile != null)
+            "TELEGRAM_ALLOWED_USERS_FILE=${cfg.telegramBot.allowedUsersFile}";
         }
       );
     };

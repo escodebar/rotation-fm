@@ -87,6 +87,7 @@ configuration:
 
   # Decrypted by NixOS at boot, before any user service starts.
   sops.secrets."rotation-fm/telegram-token".owner = "music";
+  sops.secrets."rotation-fm/telegram-users".owner = "music";
 
   home-manager.users.music = {
     imports = [ inputs.rotation-fm.homeManagerModules.default ];
@@ -98,7 +99,7 @@ configuration:
       telegramBot = {
         enable = true;
         tokenFile = config.sops.secrets."rotation-fm/telegram-token".path;
-        allowedUsers = [ 123456789 ];
+        allowedUsersFile = config.sops.secrets."rotation-fm/telegram-users".path;
       };
     };
   };
@@ -144,6 +145,7 @@ sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.servi
 | `telegramBot.enable`                | `false`                                             |
 | `telegramBot.tokenFile`             | file with the token from @BotFather                 |
 | `telegramBot.allowedUsers`          | `[]`: Telegram user ids                             |
+| `telegramBot.allowedUsersFile`      | `null`: file with more user ids (e.g. from sops-nix) |
 
 Services: `rotation-fm-history`, `rotation-fm-tracker`,
 `rotation-fm-telegram-bot`. The bot starts after `sops-nix.service`, so the

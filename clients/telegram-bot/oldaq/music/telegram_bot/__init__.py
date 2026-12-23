@@ -247,14 +247,23 @@ def read_token():
     return os.environ.get("TELEGRAM_BOT_TOKEN")
 
 
+def read_allowed_users():
+    """User ids from TELEGRAM_ALLOWED_USERS and the file in TELEGRAM_ALLOWED_USERS_FILE."""
+    ids = os.environ.get("TELEGRAM_ALLOWED_USERS", "")
+    if path := os.environ.get("TELEGRAM_ALLOWED_USERS_FILE"):
+        with open(path) as file:
+            ids += " " + file.read()
+    return {int(u) for u in ids.replace(",", " ").split()}
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     token = read_token()
     if not token:
         sys.exit("telegram-bot: set TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN_FILE (from @BotFather)")
-    allowed = {int(u) for u in os.environ.get("TELEGRAM_ALLOWED_USERS", "").replace(",", " ").split()}
+    allowed = read_allowed_users()
     if not allowed:
-        log.warning("TELEGRAM_ALLOWED_USERS is empty: the bot only tells people their user id")
+        log.warning("No allowed users: the bot only tells people their user id")
     bot = Telegram(token, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"))
     asker = Asker(bot, sorted(allowed))
     bot.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})

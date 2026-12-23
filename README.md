@@ -1,4 +1,4 @@
-# Album 
+# Rotation FM
 
 Back in 2013ish I used to have a setup to identify and filter Albums I liked.
 Using iTunes' smart playlists feature I created a series of playlists which

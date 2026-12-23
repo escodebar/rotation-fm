@@ -1,7 +1,12 @@
-# smart-playlists
+# Rotation FM (`rotation-fm`)
 
-Album-based smart playlists for an MPD music setup. See `README.md` for the
-intent, definitions and the list of playlists.
+An album filtering system for an MPD music setup: it records what is listened
+to and generates album playlists from it. See `README.md` for the intent, and
+`playlist-generator/README.md` for the definitions and the list of playlists.
+
+The name is `rotation-fm` wherever a machine-readable name is needed (Nix
+options and flake outputs, service names). The Python namespace stays
+`oldaq.music`.
 
 ## How we work
 

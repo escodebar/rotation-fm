@@ -9,6 +9,9 @@ dj skip                     # skip to the next album in the playlist
 dj queue <album-name>       # play this album after the current one,
                             # then continue with the playlist
 dj playlists                # list the playlists MPD knows
+dj import                   # look for new music in the incoming folders
+dj pending                  # albums waiting for a decision
+dj resolve <id> --release <release-id> | --as-is | --skip
 ```
 
 - `play` runs the [playlist generator](../../playlist-generator/README.md) for
@@ -19,6 +22,8 @@ dj playlists                # list the playlists MPD knows
   the last album stops playback. Per the
   [definitions](../../playlist-generator/README.md#definitions), this counts as
   skipping the album.
+- `import`, `pending` and `resolve` hand over to the
+  [music library](../../music-library/README.md#adding-music).
 - `queue` finds the album by title (case-insensitive; part of the title works
   if it is unambiguous) and inserts it right after the current album. If
   nothing is playing, it plays the album right away.

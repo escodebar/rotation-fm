@@ -128,6 +128,11 @@ def queue(client, name):
         print(f"Up next: {album_name(tracks[0])}")
 
 
+def library(*args):
+    """Hand over to the music-library command (importing music)."""
+    return subprocess.run(["music-library", *args]).returncode
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="dj", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -136,9 +141,28 @@ def main(argv=None):
     play_parser.add_argument("--shuffle", action="store_true", help="shuffle the albums")
     commands.add_parser("skip", help="skip to the next album")
     commands.add_parser("playlists", help="list the playlists MPD knows")
+    import_parser = commands.add_parser("import", help="look for new music in the incoming folders")
+    import_parser.add_argument("--json", action="store_true")
+    pending_parser = commands.add_parser("pending", help="list albums waiting for a decision")
+    pending_parser.add_argument("--json", action="store_true")
+    resolve_parser = commands.add_parser("resolve", help="decide about a pending album")
+    resolve_parser.add_argument("id")
+    choice = resolve_parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--release", help="import as this suggested release")
+    choice.add_argument("--as-is", action="store_true", help="import with the files' own tags")
+    choice.add_argument("--skip", action="store_true", help="leave it in the incoming folder")
     queue_parser = commands.add_parser("queue", help="play an album after the current one")
     queue_parser.add_argument("album", help="album title (or part of it)")
     args = parser.parse_args(argv)
+
+    if args.command == "import":
+        return library("import", *(["--json"] if args.json else []))
+    if args.command == "pending":
+        return library("pending", *(["--json"] if args.json else []))
+    if args.command == "resolve":
+        choice = (["--release", args.release] if args.release
+                  else ["--as-is"] if args.as_is else ["--skip"])
+        return library("resolve", args.id, *choice)
 
     client = connect()
     if args.command == "play":

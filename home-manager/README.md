@@ -64,15 +64,16 @@ user's services at boot, with no login.
 
 Deploy that user's home-manager configuration from NixOS (home-manager's NixOS
 module), so `nixos-rebuild switch` sets it up; nobody has to log in as the user
-to run `home-manager switch`. In your NixOS configuration:
+to run `home-manager switch`.
+
+This needs home-manager's and sops-nix's NixOS modules in your system
+(`home-manager.nixosModules.home-manager`, `sops-nix.nixosModules.sops`; once,
+usually in the flake's `modules` list), and the flake's inputs passed to your
+modules (`specialArgs = { inherit inputs; };`). Then, in your NixOS
+configuration:
 
 ```nix
 {config, inputs, ...}: {
-  imports = [
-    inputs.home-manager.nixosModules.home-manager
-    inputs.sops-nix.nixosModules.sops
-  ];
-
   users.users.music = {
     isNormalUser = true;      # a home for MPD's database, beets and the history
     linger = true;            # start its services at boot, without a login

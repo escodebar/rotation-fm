@@ -12,7 +12,7 @@ In your system flake:
 
 ```nix
 inputs.rotation-fm = {
-  url = "github:escodebar/smart-playlists";
+  url = "github:escodebar/rotation-fm";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 ```

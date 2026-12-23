@@ -13,6 +13,16 @@
         "x86_64-linux"
       ];
       perSystem = {pkgs, ...}: {
+        packages = rec {
+          listening-history = pkgs.callPackage ./listening-history/package.nix {};
+          listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
+          playlist-generator = pkgs.callPackage ./playlist-generator/package.nix {};
+          music-library = pkgs.callPackage ./music-library/package.nix {};
+          dj = pkgs.callPackage ./clients/dj/package.nix {
+            inherit playlist-generator music-library;
+          };
+          telegram-bot = pkgs.callPackage ./clients/telegram-bot/package.nix {inherit dj;};
+        };
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};
         };

@@ -49,6 +49,7 @@ buy it on vinyl.
 | `LISTENING_HISTORY_URL` | `http://localhost:8737`                  |
 | `LISTENING_HISTORY_DB`  | `~/.local/share/oldaq-music/listening-history.db` |
 | `BEETSDIR`            | `~/.config/beets`                          |
+| `MUSIC_LIBRARY_INCOMING` | none: folders new music is copied into  |
 
 ### Running it
 
@@ -61,6 +62,7 @@ listening-tracker     # keep running
 dj play top-10        # regenerate a playlist and play it
 dj skip               # next album
 dj queue "Some Album" # play an album after the current one
+dj import             # "look, I brought you this": import new music
 ```
 
 See [dj](clients/dj/README.md); `smart-playlists` regenerates playlists

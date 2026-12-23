@@ -41,4 +41,4 @@ namespace: e.g. `playlist-generator/oldaq/music/playlist_generator/`. Don't add
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
 `PYTHONPATH` and provides the `listening-history`, `listening-tracker`,
-`smart-playlists`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.
+`smart-playlists`, `music-library`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.

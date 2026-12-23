@@ -29,7 +29,7 @@ modules, then:
       audio_output {
         type "alsa"
         name "Speakers"
-        device "plughw:CARD=PCH,DEV=0" # yours: aplay -L | grep plughw
+        device "plughw:CARD=PCH,DEV=0" # CARD: the id in [brackets] in /proc/asound/cards
       }
     '';
   };

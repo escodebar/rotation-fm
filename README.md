@@ -51,6 +51,12 @@ buy it on vinyl.
 | `BEETSDIR`            | `~/.config/beets`                          |
 | `MUSIC_LIBRARY_INCOMING` | none: folders new music is copied into  |
 
+### Installing it
+
+On NixOS with home-manager, use the [home-manager module](home-manager/README.md):
+it runs everything as services that start at boot. Each component is also a
+Nix package (`nix build .#dj`, ...).
+
 ### Running it
 
 In the dev shell (`nix develop` or `direnv allow`), with MPD running and beets

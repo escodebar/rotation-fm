@@ -35,6 +35,9 @@ This is a monorepo of subsystems. Each component folder is its own Python
 project (`pyproject.toml`) holding its docs and code, in the `oldaq.music`
 namespace: e.g. `playlist-generator/oldaq/music/playlist_generator/`. Don't add
 `__init__.py` to `oldaq/` or `oldaq/music/` (implicit namespace packages).
+Each component also has a `package.nix`, exposed by the flake.
+`home-manager/` holds the module that deploys everything for a user; it only
+reads MPD's and beets' configuration, it doesn't set them.
 
 ## Development
 

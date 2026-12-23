@@ -6,6 +6,10 @@
 
   outputs = inputs @ {flake-parts, ...}:
     flake-parts.lib.mkFlake {inherit inputs;} {
+      flake.homeManagerModules = rec {
+        rotation-fm = import ./home-manager/module.nix {inherit (inputs.self) packages;};
+        default = rotation-fm;
+      };
       systems = [
         "aarch64-darwin"
         "aarch64-linux"

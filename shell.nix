@@ -13,6 +13,7 @@ in
       (command "listening-history" "oldaq.music.listening_history")
       (command "listening-tracker" "oldaq.music.listening_tracker")
       (command "smart-playlists" "oldaq.music.playlist_generator")
+      (command "music-library" "oldaq.music.music_library")
       (command "dj" "oldaq.music.dj")
       (command "telegram-bot" "oldaq.music.telegram_bot")
       pkgs.mpc
@@ -20,6 +21,6 @@ in
     ];
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-      export PYTHONPATH="$root/listening-history:$root/listening-tracker:$root/playlist-generator:$root/clients/dj:$root/clients/telegram-bot''${PYTHONPATH:+:$PYTHONPATH}"
+      export PYTHONPATH="$root/listening-history:$root/listening-tracker:$root/playlist-generator:$root/music-library:$root/clients/dj:$root/clients/telegram-bot''${PYTHONPATH:+:$PYTHONPATH}"
     '';
   }

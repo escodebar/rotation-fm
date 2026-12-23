@@ -1,0 +1,16 @@
+[project]
+name = "oldaq-music-music-library"
+version = "0.1.0"
+description = "Imports new music into the beets library and keeps track of albums waiting for a decision"
+requires-python = ">=3.12"
+dependencies = ["beets"]
+
+[project.scripts]
+music-library = "oldaq.music.music_library:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["oldaq"]

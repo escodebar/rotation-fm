@@ -31,8 +31,13 @@
           };
           telegram-bot = pkgs.callPackage ./clients/telegram-bot/package.nix {inherit dj;};
         };
-        # nix flake check: every package builds and its tests pass.
-        checks = config.packages;
+        # nix flake check: every package builds and its tests pass, and the
+        # whole system behaves as its features describe.
+        checks =
+          config.packages
+          // {
+            features = pkgs.callPackage ./features/check.nix {inherit (config.packages) listening-history listening-tracker playlist-generator music-library dj telegram-bot;};
+          };
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};
         };

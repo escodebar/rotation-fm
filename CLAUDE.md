@@ -21,6 +21,9 @@ options and flake outputs, service names). The Python namespace stays
   shell and on every `nix build` (`nix flake check` runs them all). Test
   against the real thing where its behavior matters (dj's tests run a real
   MPD), not an imitation of it.
+- `features/` describes the whole system in Gherkin scenarios (pytest-bdd),
+  run against all components together. New behavior a user would notice gets
+  a scenario there.
 
 ## Architecture
 

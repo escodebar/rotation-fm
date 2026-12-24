@@ -3,6 +3,7 @@
     ps.beets-minimal # music-library; the playlist-generator reads its database
     ps.python-mpd2 # listening-tracker, dj
     ps.pytest
+    ps.pytest-bdd # features/: the whole system, in Gherkin
   ]);
   # Run the components from this checkout (PYTHONPATH is set in shellHook).
   command = name: module:

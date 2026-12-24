@@ -1,0 +1,187 @@
+"""What the sentences in the .feature files do to the system."""
+
+import re
+import time
+
+import pytest
+from pytest_bdd import given, parsers, then, when
+
+from system import FakeTelegram, System
+
+ME, STRANGER = 111, 999
+
+
+def into_track(system, track):
+    """Wait until a second into the given track of what's playing: "during
+    track N" means in the middle of it, not its very first moment."""
+    system.wait_until_playing(system.current()[0], track)
+    time.sleep(1)
+
+
+def titles(text):
+    """'"A", "B" and "C"' or '"A", then "B"' -> ["A", "B", "C"]"""
+    return re.findall(r'"([^"]+)"', text)
+
+
+@pytest.fixture
+def system(tmp_path):
+    system = System(tmp_path)
+    system.start()
+    yield system
+    system.stop()
+
+
+# --- Given ----------------------------------------------------------------------
+
+
+@given(parsers.re(r"the library holds (?P<albums>.+) by (?P<artist>[^\"]+)$"))
+def library(system, albums, artist):
+    for album in titles(albums):
+        system.add_album(artist, album)
+    system.import_library()
+
+
+@given(parsers.re(r'I heard "(?P<album>[^"]+)" from start to end (?P<times>\d+) times?, (?P<days>\d+) days ago'))
+def heard_before(system, album, times, days):
+    system.heard_before(album, int(times), int(days))
+
+
+@given("the Telegram bot runs for me")
+def telegram_bot(system):
+    system.telegram = FakeTelegram()
+    system.spawn("telegram-bot", "telegram-bot", env={
+        **system.env,
+        "TELEGRAM_BOT_TOKEN": "123:test",
+        "TELEGRAM_ALLOWED_USERS": str(ME),
+        "TELEGRAM_API_URL": system.telegram.url,
+    })
+
+
+# --- When -----------------------------------------------------------------------
+
+
+@when(parsers.parse('I listen to "{album}" from start to end'))
+def listen(system, album):
+    system.run("dj", "queue", album)
+    system.wait_until_playing(album)
+    system.wait_until_stopped()
+    system.settle()
+
+
+@when(parsers.parse('I start "{album}"'))
+def start(system, album):
+    system.run("dj", "queue", album)
+    system.wait_until_playing(album)
+
+
+@when(parsers.parse("I pause for {seconds:d} seconds during track {track:d}"))
+def pause(system, seconds, track):
+    into_track(system, track)
+    system.mpd().pause(1)
+    time.sleep(seconds)
+    system.mpd().pause(0)
+
+
+@when("I let it play to the end")
+def play_to_the_end(system):
+    system.wait_until_stopped()
+    system.settle()
+
+
+@when(parsers.parse("I stop during track {track:d}"))
+def stop(system, track):
+    into_track(system, track)
+    system.mpd().stop()
+    system.settle()
+
+
+@when(parsers.parse('I queue "{album}"'))
+def queue(system, album):
+    system.run("dj", "queue", album)
+
+
+@when(parsers.parse("I skip during track {track:d}"))
+def skip_during(system, track):
+    into_track(system, track)
+    system.run("dj", "skip")
+
+
+@when("I skip")
+def skip(system):
+    system.run("dj", "skip")
+
+
+@when(parsers.re(r'I play "(?P<playlist>[^"]+)"(?P<shuffled> shuffled)?$'))
+def play(system, playlist, shuffled):
+    system.run("dj", "play", playlist, *(["--shuffle"] if shuffled else []))
+
+
+@when(parsers.parse('I send "{text}" to the bot'))
+def send(system, text):
+    system.telegram.message(ME, text)
+
+
+@when(parsers.parse('a stranger sends "{text}" to the bot'))
+def stranger_sends(system, text):
+    system.telegram.message(STRANGER, text)
+
+
+# --- Then -----------------------------------------------------------------------
+
+
+@then(parsers.re(r'"(?P<playlist>[^"]+)" lists (?P<albums>.+)$'))
+def playlist_lists(system, playlist, albums):
+    expected = [] if albums == "nothing" else titles(albums)
+    assert system.playlist(playlist) == expected
+
+
+@then(parsers.parse('"{album}" is playing'))
+def is_playing(system, album):
+    system.wait_until_playing(album)
+
+
+@then(parsers.parse('track {track:d} of "{album}" is playing'))
+def track_is_playing(system, track, album):
+    system.wait_until_playing(album, track)
+
+
+@then("nothing is playing")
+def nothing_playing(system):
+    time.sleep(0.5)  # give anything that would start a moment to do so
+    assert system.state() != "play", f"playing {system.current()}"
+
+
+@then(parsers.re(r"the queue holds (?P<albums>.+)$"))
+def queue_holds(system, albums):
+    assert system.queued_albums() == titles(albums)
+
+
+@then("each album in the queue has its tracks together and in order")
+def albums_together(system):
+    queue = [(s["album"], int(s["track"])) for s in system.mpd().playlistinfo()]
+    albums = system.queued_albums()
+    assert sorted(albums) == sorted(set(albums)), f"an album is split up: {albums}"
+    for album in albums:
+        assert [t for a, t in queue if a == album] == list(range(1, len(system.albums[album]) + 1))
+
+
+@then(parsers.parse('dj says "{text}"'))
+def dj_says(system, text):
+    assert system.output.splitlines()[-1] == text
+
+
+@then(parsers.re(r'"(?P<album>[^"]+)" was heard from start to end (?P<times>\d+) times?'))
+def heard_times(system, album, times):
+    last_track = system.albums[album][-1]
+    finished = [e for e in system.events() if e["type"] == "finish" and e["file"] == last_track]
+    assert len(finished) == int(times)
+
+
+@then(parsers.parse('the bot answers "{text}"'))
+def bot_answers(system, text):
+    system.telegram.wait_for_reply(ME, text)
+
+
+@then(parsers.parse('the bot answers the stranger "{text}"'))
+def bot_answers_stranger(system, text):
+    system.telegram.wait_for_reply(STRANGER, text)

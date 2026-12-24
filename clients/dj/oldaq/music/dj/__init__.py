@@ -53,7 +53,9 @@ def connect():
 
 def current_album_end(client):
     """Position right after the current album's last track in the queue, or
-    None if nothing is playing."""
+    None if nothing is playing (or paused)."""
+    if client.status().get("state") not in ("play", "pause"):
+        return None  # stopped: MPD may still point at a song, but nothing plays
     song = client.currentsong()
     if not song:
         return None
@@ -118,6 +120,10 @@ def queue(client, name):
     tracks.sort(key=lambda s: (number(s.get("disc", "0")), number(s.get("track", "0")), s["file"]))
 
     end = current_album_end(client)
+    if end is None:
+        # Nothing plays: what's left in the queue was already played or
+        # abandoned, and must not play again after this album.
+        client.clear()
     position = 0 if end is None else end
     for offset, track in enumerate(tracks):
         client.addid(track["file"], position + offset)

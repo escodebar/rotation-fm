@@ -25,8 +25,10 @@ dj resolve <id> --release <release-id> | --as-is | --skip
 - `import`, `pending` and `resolve` hand over to the
   [music library](../../music-library/README.md#adding-music).
 - `queue` finds the album by title (case-insensitive; part of the title works
-  if it is unambiguous) and inserts it right after the current album. If
-  nothing is playing, it plays the album right away.
+  if it is unambiguous) and inserts it right after the current album (also
+  when paused). If nothing is playing (stopped, or the queue played through),
+  it clears the queue and plays the album right away: what was left in the
+  queue was already played or abandoned, and doesn't play again after it.
 
 ## Configuration
 

@@ -15,8 +15,12 @@ options and flake outputs, service names). The Python namespace stays
   docs and code disagree, the docs win; ask before changing documented behavior.
 - If the docs are ambiguous or contradictory, ask instead of guessing.
 - Keep changes small and reviewable, committed directly on main.
-- Spike and stabilize: no tests until the domain is understood. Verify by
-  running the system (see README, "Running it").
+- Spike and stabilize: the spike is over, we're stabilizing. Bug fixes come
+  with a test that fails without the fix; new behavior comes with tests. Each
+  component has its own `tests/`, run with `pytest <component>` in the dev
+  shell and on every `nix build` (`nix flake check` runs them all). Test
+  against the real thing where its behavior matters (dj's tests run a real
+  MPD), not an imitation of it.
 
 ## Architecture
 

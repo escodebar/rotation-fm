@@ -16,7 +16,11 @@
         "x86_64-darwin"
         "x86_64-linux"
       ];
-      perSystem = {pkgs, ...}: {
+      perSystem = {
+        config,
+        pkgs,
+        ...
+      }: {
         packages = rec {
           listening-history = pkgs.callPackage ./listening-history/package.nix {};
           listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
@@ -27,6 +31,8 @@
           };
           telegram-bot = pkgs.callPackage ./clients/telegram-bot/package.nix {inherit dj;};
         };
+        # nix flake check: every package builds and its tests pass.
+        checks = config.packages;
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};
         };

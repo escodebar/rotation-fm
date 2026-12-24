@@ -1,6 +1,8 @@
 {
   lib,
   python3Packages,
+  mpd,
+  flac,
   playlist-generator,
   music-library,
 }:
@@ -11,7 +13,7 @@ python3Packages.buildPythonApplication {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [./pyproject.toml ./oldaq];
+    fileset = lib.fileset.unions [./pyproject.toml ./oldaq ./tests];
   };
 
   build-system = [python3Packages.hatchling];
@@ -21,6 +23,8 @@ python3Packages.buildPythonApplication {
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [playlist-generator music-library])];
 
   pythonImportsCheck = ["oldaq.music.dj"];
+  # The tests run dj against a real MPD with tiny albums made with flac.
+  nativeCheckInputs = [python3Packages.pytestCheckHook mpd flac];
 
   meta = {
     description = "Plays the smart playlists album by album through MPD";

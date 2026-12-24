@@ -2,6 +2,7 @@
   python = pkgs.python3.withPackages (ps: [
     ps.beets-minimal # music-library; the playlist-generator reads its database
     ps.python-mpd2 # listening-tracker, dj
+    ps.pytest
   ]);
   # Run the components from this checkout (PYTHONPATH is set in shellHook).
   command = name: module:
@@ -18,6 +19,7 @@ in
       (command "telegram-bot" "oldaq.music.telegram_bot")
       pkgs.mpc
       pkgs.mpd
+      pkgs.flac # the tests make tiny albums with it
     ];
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)

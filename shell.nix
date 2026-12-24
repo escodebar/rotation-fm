@@ -2,6 +2,7 @@
   python = pkgs.python3.withPackages (ps: [
     ps.beets-minimal # music-library; the playlist-generator reads its database
     ps.python-mpd2 # listening-tracker, dj
+    ps.python-telegram-bot # telegram-bot
     ps.pytest
     ps.pytest-bdd # features/: the whole system, in Gherkin
   ]);

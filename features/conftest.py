@@ -226,3 +226,4 @@ def question_turns_into(system, text):
 @then(parsers.parse('the bot answers the stranger "{text}"'))
 def bot_answers_stranger(system, text):
     system.telegram.wait_for_reply(STRANGER, text)
+

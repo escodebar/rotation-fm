@@ -29,6 +29,7 @@ in
     cp -r ${./.} features
     chmod -R u+w features
     export PATH=${path}:$PATH HOME=$TMPDIR
+    unset SSL_CERT_FILE NIX_SSL_CERT_FILE # Nix points them at a missing file; the bot loads them at startup
     ${python}/bin/pytest features -p no:cacheprovider
     touch $out
   ''

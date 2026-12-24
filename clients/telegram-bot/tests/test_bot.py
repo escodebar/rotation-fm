@@ -4,30 +4,70 @@ Telegram itself and dj are outside the test: a stand-in bot records what
 would be sent, and dj's answers are given.
 """
 
+import asyncio
 import json
+import logging
+from types import SimpleNamespace
 
 import pytest
+from telegram.ext import ApplicationHandlerStop
 
 from oldaq.music import telegram_bot as bot_module
 from oldaq.music.telegram_bot import (
-    handle, handle_import_button, import_summary, question, question_buttons, read_allowed_users,
+    import_button, import_summary, only_for, question, question_buttons, read_allowed_users, shown,
 )
 
 ME, STRANGER = 111, 999
 
 
-class FakeBot:
-    def __init__(self):
-        self.sent, self.edits = [], []
+class Chat:
+    """Stands in for the message or button press the bot answers: records
+    what it replies and how it edits the message."""
 
-    def send(self, chat_id, text, buttons=None):
-        self.sent.append((chat_id, text))
+    def __init__(self, sender, data=""):
+        self.replies, self.edits = [], []
+        self.effective_user = SimpleNamespace(id=sender, username=f"user{sender}")
+        self.data = data
+        self.message = self if not data else None
+        self.callback_query = self if data else None
 
-    def edit(self, message, text=None, buttons=None):
-        self.edits.append((text, buttons))
+    async def reply_text(self, text, reply_markup=None):
+        self.replies.append(text)
 
-    def call(self, method, params=None, wait=None):
-        return True
+    async def answer(self):
+        pass
+
+    async def edit_message_text(self, text, reply_markup=None):
+        self.edits.append(text)
+
+    async def edit_message_reply_markup(self, reply_markup=None):
+        self.edits.append(reply_markup)
+
+
+def run(coroutine):
+    return asyncio.run(coroutine)
+
+
+async def never(*args):
+    pytest.fail("ran dj")
+
+
+def answers(*outputs):
+    """dj stand-in that records its arguments and answers in turn."""
+    calls, outputs = [], list(outputs)
+
+    async def dj(*args):
+        calls.append(args)
+        return outputs.pop(0)
+
+    return dj, calls
+
+
+def pending(*entries):
+    async def pending_albums():
+        return {e["id"]: e for e in entries}
+
+    return pending_albums
 
 
 def suggestion(n):
@@ -57,22 +97,30 @@ def callback_data(buttons):
 # --- Who the bot answers ------------------------------------------------------
 
 
-def test_strangers_only_learn_their_user_id(monkeypatch):
-    monkeypatch.setattr(bot_module, "dj", lambda *args: pytest.fail("ran dj for a stranger"))
-    bot = FakeBot()
+def test_strangers_only_learn_their_user_id():
+    chat = Chat(STRANGER)
 
-    handle(bot, None, message(STRANGER, "/skip"), allowed={ME})
+    with pytest.raises(ApplicationHandlerStop):  # no other handler runs
+        run(only_for({ME})(chat, None))
 
-    assert bot.sent == [(STRANGER, "Sorry, I don't know you. Your user id is 999.")]
+    assert chat.replies == ["Sorry, I don't know you. Your user id is 999."]
 
 
-def test_buttons_pressed_by_strangers_do_nothing(monkeypatch):
-    monkeypatch.setattr(bot_module, "dj", lambda *args: pytest.fail("ran dj for a stranger"))
-    bot = FakeBot()
+def test_buttons_pressed_by_strangers_do_nothing():
+    chat = Chat(STRANGER, data="imp:a1b2c3d4:skip")
 
-    handle(bot, None, button(STRANGER, "imp:a1b2c3d4:skip"), allowed={ME})
+    with pytest.raises(ApplicationHandlerStop):
+        run(only_for({ME})(chat, None))
 
-    assert bot.sent == [] and bot.edits == []
+    assert chat.replies == [] and chat.edits == []
+
+
+def test_allowed_users_pass():
+    chat = Chat(ME)
+
+    run(only_for({ME})(chat, None))
+
+    assert chat.replies == []
 
 
 def test_allowed_users_come_from_the_variable_and_the_file(monkeypatch, tmp_path):
@@ -127,25 +175,25 @@ def test_button_data_fits_telegram_s_limit_of_64_bytes():
 
 
 def test_choosing_a_suggestion_imports_that_release(monkeypatch):
-    calls = []
-    monkeypatch.setattr(bot_module, "pending_albums", lambda: {"a1b2c3d4": entry(2)})
-    monkeypatch.setattr(bot_module, "dj", lambda *args: calls.append(args) or "Imported Metronomy - Love Letters")
-    bot = FakeBot()
+    dj, calls = answers("Imported Metronomy - Love Letters")
+    monkeypatch.setattr(bot_module, "dj", dj)
+    monkeypatch.setattr(bot_module, "pending_albums", pending(entry(2)))
+    chat = Chat(ME, data="imp:a1b2c3d4:s:1")
 
-    handle_import_button(bot, button(ME, "")["callback_query"], "imp:a1b2c3d4:s:1")
+    run(import_button(chat, None))
 
     assert calls == [("resolve", "a1b2c3d4", "--release", suggestion(1)["id"])]
-    assert bot.edits[-1] == ("Imported Metronomy - Love Letters", None)
+    assert chat.edits[-1] == "Imported Metronomy - Love Letters"
 
 
 def test_a_question_already_answered_says_so(monkeypatch):
-    monkeypatch.setattr(bot_module, "pending_albums", lambda: {})
-    monkeypatch.setattr(bot_module, "dj", lambda *args: pytest.fail("ran dj for a decided album"))
-    bot = FakeBot()
+    monkeypatch.setattr(bot_module, "dj", never)
+    monkeypatch.setattr(bot_module, "pending_albums", pending())
+    chat = Chat(ME, data="imp:a1b2c3d4:skip")
 
-    handle_import_button(bot, button(ME, "")["callback_query"], "imp:a1b2c3d4:skip")
+    run(import_button(chat, None))
 
-    assert bot.edits == [("Already decided.", None)]
+    assert chat.edits == ["Already decided."]
 
 
 # --- The import report ----------------------------------------------------------
@@ -172,3 +220,20 @@ def test_nothing_new_is_one_line():
 
 def test_an_error_from_dj_is_passed_on():
     assert import_summary("dj: MPD is not running") == "dj: MPD is not running"
+
+
+# --- The log --------------------------------------------------------------------
+
+
+def record(name, level, text):
+    return logging.LogRecord(name, level, __file__, 1, text, None, None)
+
+
+def test_the_log_shows_that_telegram_is_unreachable():
+    assert shown(record("telegram.ext", logging.DEBUG,
+                        "Network Retry Loop (Polling Updates): Failed run number 3 of -1. Retrying."))
+
+
+def test_the_log_never_shows_the_token():
+    assert not shown(record("telegram.ext.ExtBot", logging.DEBUG,
+                            "Set Bot API URL: https://api.telegram.org/bot123:secret"))

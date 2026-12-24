@@ -1,13 +1,22 @@
 """Telegram bot: control the music from a phone. Every action runs `dj`."""
 
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+import asyncio
 import json
 import logging
 import os
-import subprocess
 import sys
-import time
+
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import (
+    Application,
+    ApplicationHandlerStop,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    TypeHandler,
+    filters,
+)
 
 log = logging.getLogger(__name__)
 
@@ -25,65 +34,46 @@ Without a playlist name, both show buttons to choose one.
 /queue <album> plays an album after the current one.
 /import looks for new music; I'll ask about albums I can't place."""
 PAGE = 5  # suggestions per page
+ASK_EVERY = 10  # seconds between looks for albums waiting for a decision
 
 
-class Telegram:
-    def __init__(self, token, api_url):
-        self.base = f"{api_url.rstrip('/')}/bot{token}/"
-
-    def call(self, method, params=None, wait=30):
-        request = Request(
-            self.base + method,
-            data=json.dumps(params or {}).encode(),
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            with urlopen(request, timeout=wait) as response:
-                return json.load(response)["result"]
-        except HTTPError as error:
-            # Don't let the URL (which holds the token) end up in logs.
-            raise RuntimeError(f"Telegram {method} failed: {error.code} {error.read()[:200]!r}") from None
-
-    def send(self, chat_id, text, buttons=None):
-        params = {"chat_id": chat_id, "text": text or "Done."}
-        if buttons:
-            params["reply_markup"] = {"inline_keyboard": buttons}
-        self.call("sendMessage", params)
-
-    def edit(self, message, text=None, buttons=None):
-        """Replace a message's text (dropping its buttons), or only its buttons."""
-        where = {"chat_id": message["chat"]["id"], "message_id": message["message_id"]}
-        if text is not None:
-            self.call("editMessageText", {**where, "text": text})
-        else:
-            self.call("editMessageReplyMarkup", {**where, "reply_markup": {"inline_keyboard": buttons}})
-
-
-def dj(*args):
+async def dj(*args):
     """Run dj and return what it printed."""
     try:
-        result = subprocess.run(["dj", *args], capture_output=True, text=True, timeout=600)
+        process = await asyncio.create_subprocess_exec(
+            "dj", *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+        )
     except FileNotFoundError:
         return "dj is not installed where the bot runs."
-    except subprocess.TimeoutExpired:
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=600)
+    except asyncio.TimeoutError:
+        process.kill()
         return "dj took too long."
-    lines = (result.stdout + result.stderr).splitlines()
+    lines = output.decode().splitlines()
     return "\n".join(line for line in lines if "deprecated" not in line).strip()
 
 
-def pending_albums():
+async def pending_albums():
     try:
-        return {entry["id"]: entry for entry in json.loads(dj("pending", "--json") or "[]")}
+        return {entry["id"]: entry for entry in json.loads(await dj("pending", "--json") or "[]")}
     except ValueError:
         log.warning("could not read pending albums")
         return {}
 
 
+def keyboard(rows):
+    """Buttons as plain dicts (easy to test) -> Telegram's inline keyboard."""
+    if not rows:
+        return None
+    return InlineKeyboardMarkup([[InlineKeyboardButton(**button) for button in row] for row in rows])
+
+
 # --- Playlists ---------------------------------------------------------------
 
 
-def playlist_buttons(action):
-    names = [n for n in dj("playlists").splitlines() if n and not n.startswith("dj:")]
+async def playlist_buttons(action):
+    names = [n for n in (await dj("playlists")).splitlines() if n and not n.startswith("dj:")]
     return [[{"text": name, "callback_data": f"{action}:{name}"[:64]}] for name in names]
 
 
@@ -98,9 +88,12 @@ def describe(suggestion):
     return f"{suggestion['artist']} - {suggestion['album']} ({details}) {suggestion['match']}%"
 
 
+def folder_of(entry):
+    return entry["path"].rstrip("/").rsplit("/", 1)[-1]
+
+
 def question(entry):
-    folder = entry["path"].rstrip("/").rsplit("/", 1)[-1]
-    text = f"I can't place this one: {folder}\n({entry['tracks']} tracks, tagged as {entry['tagged_as']})"
+    text = f"I can't place this one: {folder_of(entry)}\n({entry['tracks']} tracks, tagged as {entry['tagged_as']})"
     if entry["suggestions"]:
         return text + "\nWhich release is it?"
     return text + "\nI found no matching release."
@@ -127,42 +120,15 @@ def question_buttons(entry, page=0):
     return buttons
 
 
-class Asker:
-    """Asks the allowed users about albums the import couldn't place."""
-
-    def __init__(self, bot, users):
-        self.bot, self.users, self.asked = bot, users, set()
-
-    def check(self):
-        pending = pending_albums()
-        for pending_id, entry in pending.items():
-            if pending_id not in self.asked:
-                for user in self.users:  # a private chat's id is the user's id
-                    self.bot.send(user, question(entry), question_buttons(entry))
-                self.asked.add(pending_id)
-        self.asked &= set(pending)  # forget the ones decided elsewhere
-
-
-def handle_import_button(bot, query, data):
-    _, pending_id, action, *rest = data.split(":")
-    message = query["message"]
-    entry = pending_albums().get(pending_id)
-    if entry is None:
-        bot.edit(message, text="Already decided.")
-        return
-    if action == "p":
-        bot.edit(message, buttons=question_buttons(entry, int(rest[0])))
-        return
-    folder = entry["path"].rstrip("/").rsplit("/", 1)[-1]
+def decision(entry, action, argument=None):
+    """What an answer to a question does: (message meanwhile, dj's arguments)."""
     if action == "s":
-        suggestion = entry["suggestions"][int(rest[0])]
-        bot.edit(message, text=f"Importing {folder} as {describe(suggestion)} ...")
-        bot.edit(message, text=dj("resolve", pending_id, "--release", suggestion["id"]))
-    elif action == "asis":
-        bot.edit(message, text=f"Importing {folder} as tagged ...")
-        bot.edit(message, text=dj("resolve", pending_id, "--as-is"))
-    elif action == "skip":
-        bot.edit(message, text=dj("resolve", pending_id, "--skip"))
+        suggestion = entry["suggestions"][int(argument)]
+        return (f"Importing {folder_of(entry)} as {describe(suggestion)} ...",
+                ["resolve", entry["id"], "--release", suggestion["id"]])
+    if action == "asis":
+        return f"Importing {folder_of(entry)} as tagged ...", ["resolve", entry["id"], "--as-is"]
+    return None, ["resolve", entry["id"], "--skip"]
 
 
 def import_summary(output):
@@ -180,64 +146,118 @@ def import_summary(output):
     return "\n".join(lines)
 
 
-# --- Messages ----------------------------------------------------------------
+class Asker:
+    """Asks the allowed users about albums the import couldn't place, also
+    when the import was started from the terminal."""
+
+    def __init__(self, users):
+        self.users, self.asked = users, set()
+
+    async def check(self, bot):
+        pending = await pending_albums()
+        for pending_id, entry in pending.items():
+            if pending_id not in self.asked:
+                for user in self.users:  # a private chat's id is the user's id
+                    await bot.send_message(user, question(entry), reply_markup=keyboard(question_buttons(entry)))
+                self.asked.add(pending_id)
+        self.asked &= set(pending)  # forget the ones decided elsewhere
+
+    async def keep_checking(self, bot):
+        while True:
+            try:
+                await self.check(bot)
+            except Exception:
+                log.exception("could not check pending albums")
+            await asyncio.sleep(ASK_EVERY)
 
 
-def handle_text(bot, asker, chat_id, text):
-    command, _, argument = text.strip().partition(" ")
-    command = command.split("@")[0].lstrip("/").lower()  # "/play@MyBot" -> "play"
-    argument = argument.strip()
-    if command in ("play", "shuffle"):
-        if not argument:
-            buttons = playlist_buttons(command)
-            bot.send(chat_id, "Which playlist?" if buttons else "No playlists found.", buttons)
+# --- Handlers ------------------------------------------------------------------
+
+
+def only_for(allowed):
+    """Runs before every other handler: strangers only learn their user id."""
+
+    async def guard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        user = update.effective_user
+        if user is None or user.id in allowed:
             return
-        extra = ["--shuffle"] if command == "shuffle" else []
-        bot.send(chat_id, dj("play", argument, *extra))
-    elif command == "skip":
-        bot.send(chat_id, dj("skip"))
-    elif command == "queue":
-        if not argument:
-            bot.send(chat_id, "Which album? For example: /queue OK Computer")
+        log.warning("ignored user %s (%s)", user.id, user.username)
+        if update.message:
+            await update.message.reply_text(f"Sorry, I don't know you. Your user id is {user.id}.")
+        raise ApplicationHandlerStop
+
+    return guard
+
+
+async def reply(update, text, buttons=None):
+    await update.effective_message.reply_text(text or "Done.", reply_markup=keyboard(buttons))
+
+
+def play(shuffle):
+    action = "shuffle" if shuffle else "play"
+
+    async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        name = " ".join(context.args)
+        if not name:
+            buttons = await playlist_buttons(action)
+            await reply(update, "Which playlist?" if buttons else "No playlists found.", buttons)
             return
-        bot.send(chat_id, dj("queue", argument))
-    elif command == "import":
-        bot.send(chat_id, "Let's see what you brought ...")
-        bot.send(chat_id, import_summary(dj("import", "--json")))
-        asker.check()
-    else:
-        bot.send(chat_id, HELP)
+        await reply(update, await dj("play", name, *(["--shuffle"] if shuffle else [])))
+
+    return handler
 
 
-def handle_button(bot, query):
-    bot.call("answerCallbackQuery", {"callback_query_id": query["id"]})
-    data = query.get("data", "")
-    if data.startswith("imp:"):
-        handle_import_button(bot, query, data)
+async def skip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await reply(update, await dj("skip"))
+
+
+async def queue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    album = " ".join(context.args)
+    if not album:
+        await reply(update, "Which album? For example: /queue OK Computer")
         return
-    action, _, name = data.partition(":")
-    chat_id = query["message"]["chat"]["id"]
-    if action in ("play", "shuffle") and name:
-        extra = ["--shuffle"] if action == "shuffle" else []
-        bot.send(chat_id, dj("play", name, *extra))
+    await reply(update, await dj("queue", album))
 
 
-def handle(bot, asker, update, allowed):
-    if "callback_query" in update:
-        sender, chat_id = update["callback_query"]["from"], None
-    elif "message" in update and "text" in update["message"]:
-        sender, chat_id = update["message"]["from"], update["message"]["chat"]["id"]
-    else:
+async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await reply(update, "Let's see what you brought ...")
+    await reply(update, import_summary(await dj("import", "--json")))
+    await context.bot_data["asker"].check(context.bot)
+
+
+async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await reply(update, HELP)
+
+
+async def playlist_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    action, _, name = query.data.partition(":")
+    await reply(update, await dj("play", name, *(["--shuffle"] if action == "shuffle" else [])))
+
+
+async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, pending_id, action, *rest = query.data.split(":")
+    entry = (await pending_albums()).get(pending_id)
+    if entry is None:
+        await query.edit_message_text("Already decided.")
         return
-    if sender["id"] not in allowed:
-        log.warning("ignored user %s (%s)", sender["id"], sender.get("username"))
-        if chat_id is not None:
-            bot.send(chat_id, f"Sorry, I don't know you. Your user id is {sender['id']}.")
+    if action == "p":
+        await query.edit_message_reply_markup(keyboard(question_buttons(entry, int(rest[0]))))
         return
-    if "callback_query" in update:
-        handle_button(bot, update["callback_query"])
-    else:
-        handle_text(bot, asker, chat_id, update["message"]["text"])
+    meanwhile, arguments = decision(entry, action, *rest)
+    if meanwhile:
+        await query.edit_message_text(meanwhile)
+    await query.edit_message_text(await dj(*arguments) or "Done.")
+
+
+async def log_errors(update: object, context: ContextTypes.DEFAULT_TYPE):
+    log.error("could not handle an update", exc_info=context.error)
+
+
+# --- Setup ---------------------------------------------------------------------
 
 
 def read_token():
@@ -256,44 +276,58 @@ def read_allowed_users():
     return {int(u) for u in ids.replace(",", " ").split()}
 
 
+def build(token, allowed, api_url="https://api.telegram.org"):
+    asker = Asker(sorted(allowed))
+
+    async def post_init(application):
+        await application.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
+        application.create_task(asker.keep_checking(application.bot))
+        log.info("waiting for messages")
+
+    application = (
+        Application.builder()
+        .token(token)
+        .base_url(f"{api_url.rstrip('/')}/bot")
+        .post_init(post_init)
+        .build()
+    )
+    application.bot_data["asker"] = asker
+    application.add_handler(TypeHandler(Update, only_for(allowed)), group=-1)
+    application.add_handlers([
+        CommandHandler("play", play(shuffle=False)),
+        CommandHandler("shuffle", play(shuffle=True)),
+        CommandHandler("skip", skip),
+        CommandHandler("queue", queue),
+        CommandHandler("import", import_music),
+        CallbackQueryHandler(import_button, pattern=r"^imp:"),
+        CallbackQueryHandler(playlist_button, pattern=r"^(play|shuffle):"),
+        MessageHandler(filters.TEXT, help_text),  # anything else, /start included
+    ])
+    application.add_error_handler(log_errors)
+    return application
+
+
+def shown(record):
+    """Info and above, and python-telegram-bot's word that it retries."""
+    return record.levelno >= logging.INFO or (record.name == "telegram.ext" and "Retrying" in record.getMessage())
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    # httpx logs every request's URL, and the URL holds the bot's token.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # python-telegram-bot says it retries only at debug level; show those lines.
+    # Its other debug lines can hold the token, so the output keeps them out.
+    logging.getLogger("telegram.ext").setLevel(logging.DEBUG)
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(shown)
     token = read_token()
     if not token:
         sys.exit("telegram-bot: set TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN_FILE (from @BotFather)")
     allowed = read_allowed_users()
     if not allowed:
         log.warning("No allowed users: the bot only tells people their user id")
-    bot = Telegram(token, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"))
-    asker = Asker(bot, sorted(allowed))
-    # At boot the network may not be up yet: wait for Telegram instead of failing.
-    while True:
-        try:
-            bot.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
-            break
-        except OSError as error:
-            log.warning("can't reach Telegram yet (%s), retrying in 10s", error)
-            time.sleep(10)
-    log.info("waiting for messages")
-    offset = None
-    while True:
-        try:
-            # Long polling: Telegram holds the request up to 50s until there is news.
-            params = {"timeout": 50, "allowed_updates": ["message", "callback_query"]}
-            if offset:
-                params["offset"] = offset
-            updates = bot.call("getUpdates", params, wait=60)
-        except (OSError, RuntimeError) as error:
-            log.warning("%s; retrying in 10s", error)
-            time.sleep(10)
-            continue
-        for update in updates:
-            offset = update["update_id"] + 1
-            try:
-                handle(bot, asker, update, allowed)
-            except Exception:
-                log.exception("could not handle update %s", update.get("update_id"))
-        try:
-            asker.check()  # also catches imports started from the terminal
-        except Exception:
-            log.exception("could not check pending albums")
+    application = build(token, allowed, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"))
+    # At boot the network may not be up yet: keep trying to reach Telegram.
+    application.run_polling(bootstrap_retries=-1, allowed_updates=["message", "callback_query"])
+    return 0

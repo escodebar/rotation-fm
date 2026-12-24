@@ -14,7 +14,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [];
+  dependencies = [python3Packages.python-telegram-bot];
 
   # Every action runs dj.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj])];

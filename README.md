@@ -74,3 +74,10 @@ dj import             # "look, I brought you this": import new music
 See [dj](clients/dj/README.md); `smart-playlists` regenerates playlists
 without playing them. To do the same from your phone, run the
 [Telegram bot](clients/telegram-bot/README.md).
+
+## License
+
+Rotation FM is free software under the GNU General Public License, version 3
+or (at your option) any later version: see [`LICENSE`](LICENSE). Use it, build
+it on your own hardware, change it and share it; if you distribute it, changed
+or not, its source goes with it under the same license.

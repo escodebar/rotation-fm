@@ -19,6 +19,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Stores listening events and serves them over HTTP";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "listening-history";
   };
 }

@@ -23,6 +23,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Telegram bot to control the music from a phone";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "telegram-bot";
   };
 }

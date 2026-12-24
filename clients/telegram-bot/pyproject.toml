@@ -1,5 +1,6 @@
 [project]
 name = "oldaq-music-telegram-bot"
+license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Telegram bot to control the music from a phone, through dj"
 requires-python = ">=3.12"

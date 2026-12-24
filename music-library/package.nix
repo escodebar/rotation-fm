@@ -22,6 +22,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Imports new music into the beets library";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "music-library";
   };
 }

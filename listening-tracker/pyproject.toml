@@ -1,5 +1,6 @@
 [project]
 name = "oldaq-music-listening-tracker"
+license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Follows MPD and records what is listened to in the listening history"
 requires-python = ">=3.12"

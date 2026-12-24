@@ -19,6 +19,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Writes the smart playlists as m3u files";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "smart-playlists";
   };
 }

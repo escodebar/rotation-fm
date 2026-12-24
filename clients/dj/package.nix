@@ -24,6 +24,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Plays the smart playlists album by album through MPD";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "dj";
   };
 }

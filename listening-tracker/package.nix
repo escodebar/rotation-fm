@@ -19,6 +19,7 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "Follows MPD and records what is listened to";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "listening-tracker";
   };
 }

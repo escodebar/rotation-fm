@@ -1,5 +1,6 @@
 [project]
 name = "oldaq-music-music-library"
+license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Imports new music into the beets library and keeps track of albums waiting for a decision"
 requires-python = ">=3.12"

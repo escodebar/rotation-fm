@@ -61,6 +61,15 @@ class Store:
         return [dict(zip(("id",) + FIELDS, row)) for row in rows]
 
 
+def utc(time):
+    """An ISO 8601 timestamp with timezone, as stored: in UTC. Times are compared
+    as text, so they must all be written the same way."""
+    parsed = datetime.fromisoformat(time)
+    if parsed.tzinfo is None:
+        raise ValueError("timezone missing")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 def validate(event):
     """Return an error message, or None if the event is acceptable."""
     if not isinstance(event, dict):
@@ -90,7 +99,11 @@ def handler(store):
             if url.path != "/events":
                 return self.reply(404, {"error": "not found"})
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
-            self.reply(200, store.events(query.get("since"), query.get("until")))
+            try:
+                since, until = (utc(query[k]) if query.get(k) else None for k in ("since", "until"))
+            except ValueError:
+                return self.reply(400, {"error": "since and until must be ISO 8601 timestamps with a timezone"})
+            self.reply(200, store.events(since, until))
 
         def do_POST(self):
             if urlsplit(self.path).path != "/events":

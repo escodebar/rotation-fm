@@ -9,13 +9,14 @@ python3Packages.buildPythonApplication {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [./pyproject.toml ./oldaq];
+    fileset = lib.fileset.unions [./pyproject.toml ./oldaq ./tests];
   };
 
   build-system = [python3Packages.hatchling];
   dependencies = [];
 
   pythonImportsCheck = ["oldaq.music.listening_history"];
+  nativeCheckInputs = [python3Packages.pytestCheckHook];
 
   meta = {
     description = "Stores listening events and serves them over HTTP";

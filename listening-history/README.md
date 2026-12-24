@@ -26,7 +26,8 @@ listening-history
 | `duration`            | The track's length in seconds                            |
 
 `GET /events` returns all events as a JSON list, oldest first. Optional
-`?since=` and `?until=` (ISO 8601) limit the time range.
+`?since=` (included) and `?until=` (excluded), ISO 8601 with timezone, limit
+the time range.
 
 ```bash
 curl -X POST localhost:8737/events -d '{"type": "start", "file": "A/1.flac"}'

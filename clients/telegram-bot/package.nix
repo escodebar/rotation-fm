@@ -10,7 +10,7 @@ python3Packages.buildPythonApplication {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [./pyproject.toml ./oldaq];
+    fileset = lib.fileset.unions [./pyproject.toml ./oldaq ./tests];
   };
 
   build-system = [python3Packages.hatchling];
@@ -20,6 +20,7 @@ python3Packages.buildPythonApplication {
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj])];
 
   pythonImportsCheck = ["oldaq.music.telegram_bot"];
+  nativeCheckInputs = [python3Packages.pytestCheckHook];
 
   meta = {
     description = "Telegram bot to control the music from a phone";

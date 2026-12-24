@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 
 import mpd
@@ -61,9 +62,14 @@ class System:
             "LISTENING_HISTORY_DB": str(root / "history.db"),
             "BEETSDIR": str(root / "beets"),
             "MUSIC_LIBRARY_STATE": str(root / "music-library"),
+            "MUSIC_LIBRARY_INCOMING": str(root / "incoming"),
         }
+        self.incoming = root / "incoming"
+        self.incoming.mkdir()
+        # No metadata source: every new album is one beets can't place.
         (root / "beets" / "config.yaml").write_text(
-            f"directory: {self.music}\nlibrary: {root / 'library.db'}\nplugins: []\n"
+            f"directory: {self.music}\nlibrary: {root / 'library.db'}\n"
+            f"plugins: [mpdupdate]\nmpd: {{host: 127.0.0.1, port: {self.mpd_port}}}\n"
         )
         self.processes = []
         self.albums = {}  # title -> track paths relative to the music folder, in order
@@ -127,8 +133,9 @@ audio_output {{
 
     # --- The library ------------------------------------------------------------
 
-    def add_album(self, artist, album):
-        folder = self.music / artist / album
+    def add_album(self, artist, album, into=None):
+        """Make an album of silent tracks, in the music folder or another one."""
+        folder = (into or self.music) / artist / album
         folder.mkdir(parents=True)
         silence = bytes(2 * 8000 * TRACK_SECONDS)  # 16-bit mono at 8 kHz
         tracks = []
@@ -141,8 +148,9 @@ audio_output {{
                  f"--tag=TITLE=Track {n}", f"--tag=TRACKNUMBER={n}", "-o", str(path), "-"],
                 input=silence, check=True,
             )
-            tracks.append(str(path.relative_to(self.music)))
-        self.albums[album] = tracks
+            tracks.append(str(path.relative_to(into or self.music)))
+        if into is None:
+            self.albums[album] = tracks
 
     def import_library(self):
         """beets takes the albums as they are tagged; MPD rescans."""
@@ -227,24 +235,29 @@ audio_output {{
 
 
 class FakeTelegram:
-    """Stands in for api.telegram.org: hands the bot messages, records its replies."""
+    """Stands in for api.telegram.org: hands the bot messages and button
+    presses, and keeps the messages it sends and edits."""
+
+    BOT = {"id": 42, "is_bot": True, "first_name": "Rotation FM", "username": "rotation_fm_bot"}
 
     def __init__(self):
-        self.updates, self.sent = [], []
-        self.next_update = 1
+        self.updates = []
+        self.messages = {}  # message id -> {"chat", "text", "buttons", "offered"}
+        self.next_id = 1
         self.lock = threading.Lock()
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 method = self.path.rsplit("/", 1)[-1]
-                params = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-                body = json.dumps({"ok": True, "result": fake.answer(method, params)}).encode()
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                params = fake.parse(self.headers.get("Content-Type", ""), body)
+                reply = json.dumps({"ok": True, "result": fake.answer(method, params)}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(reply)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(reply)
 
             def log_message(self, *args):
                 pass
@@ -253,27 +266,108 @@ class FakeTelegram:
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
 
+    @staticmethod
+    def parse(content_type, body):
+        """Bots send JSON, or form fields whose values may be JSON."""
+        if not body:
+            return {}
+        if "json" in content_type:
+            return json.loads(body)
+        params = {}
+        for key, values in parse_qs(body.decode()).items():
+            try:
+                params[key] = json.loads(values[-1])
+            except ValueError:
+                params[key] = values[-1]
+        return params
+
+    def take_id(self):
+        with self.lock:
+            self.next_id += 1
+            return self.next_id
+
+    def message_object(self, message_id):
+        message = self.messages[message_id]
+        result = {"message_id": message_id, "date": int(time.time()), "from": self.BOT,
+                  "chat": {"id": message["chat"], "type": "private"}, "text": message["text"]}
+        if message["buttons"]:
+            result["reply_markup"] = {"inline_keyboard": message["buttons"]}
+        return result
+
     def answer(self, method, params):
+        if method == "getMe":
+            return self.BOT
         if method == "getUpdates":
             time.sleep(0.2)  # instead of holding the request for up to 50 seconds
+            offset = int(params.get("offset") or 0)
             with self.lock:
-                offset = params.get("offset") or 0
                 return [u for u in self.updates if u["update_id"] >= offset]
         if method == "sendMessage":
+            buttons = (params.get("reply_markup") or {}).get("inline_keyboard", [])
+            message_id = self.take_id()
             with self.lock:
-                self.sent.append((params["chat_id"], params["text"]))
-            return {"message_id": len(self.sent), "chat": {"id": params["chat_id"]}}
-        return True
+                self.messages[message_id] = {"chat": int(params["chat_id"]), "text": params["text"],
+                                             "buttons": buttons, "offered": buttons}
+            return self.message_object(message_id)
+        if method in ("editMessageText", "editMessageReplyMarkup"):
+            message_id = int(params["message_id"])
+            with self.lock:
+                message = self.messages[message_id]
+                if method == "editMessageText":
+                    message["text"] = params["text"]
+                buttons = (params.get("reply_markup") or {}).get("inline_keyboard", [])
+                message["buttons"] = buttons
+                message["offered"] = message["offered"] + buttons
+            return self.message_object(message_id)
+        return True  # setMyCommands, answerCallbackQuery, deleteWebhook, ...
+
+    def user(self, user):
+        return {"id": user, "is_bot": False, "first_name": f"User {user}"}
 
     def message(self, user, text):
+        update_id = self.take_id()
+        message = {"message_id": update_id, "date": int(time.time()), "from": self.user(user),
+                   "chat": {"id": user, "type": "private"}, "text": text}
+        if text.startswith("/"):
+            message["entities"] = [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]
         with self.lock:
-            self.updates.append({"update_id": self.next_update, "message": {
-                "message_id": self.next_update, "from": {"id": user, "username": f"user{user}"},
-                "chat": {"id": user}, "text": text}})
-            self.next_update += 1
+            self.updates.append({"update_id": update_id, "message": message})
+
+    def press(self, user, label, message_id=None):
+        """Press a button the bot offered: on the given message, or the latest one."""
+        with self.lock:
+            candidates = [message_id] if message_id else sorted(self.messages, reverse=True)
+            for candidate in candidates:
+                message = self.messages[candidate]
+                for button in (b for row in message["offered"] for b in row):
+                    if message["chat"] == user and button["text"] == label:
+                        data = button["callback_data"]
+                        break
+                else:
+                    continue
+                break
+            else:
+                raise AssertionError(f"no button {label!r} for {user}")
+        update_id = self.take_id()
+        with self.lock:
+            self.updates.append({"update_id": update_id, "callback_query": {
+                "id": str(update_id), "from": self.user(user), "chat_instance": "1",
+                "data": data, "message": self.message_object(candidate)}})
+        return candidate
+
+    def texts(self, user):
+        with self.lock:
+            return [m["text"] for m in self.messages.values() if m["chat"] == user]
 
     def wait_for_reply(self, user, text):
-        wait_for(lambda: (user, text) in self.sent, f"the bot to answer {text!r}; it sent {self.sent}")
+        wait_for(lambda: text in self.texts(user), f"the bot to answer {text!r}; it sent {self.texts(user)}")
+
+    def wait_for_message_starting(self, user, start):
+        def found():
+            with self.lock:
+                return next((i for i, m in self.messages.items()
+                             if m["chat"] == user and m["text"].startswith(start)), None)
+        return wait_for(found, f"a message starting {start!r}; the bot sent {self.texts(user)}")
 
     def close(self):
         self.server.shutdown()

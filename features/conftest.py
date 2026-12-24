@@ -46,6 +46,16 @@ def heard_before(system, album, times, days):
     system.heard_before(album, int(times), int(days))
 
 
+@given("the playlists are up to date")
+def playlists_up_to_date(system):
+    assert system.run("smart-playlists").returncode == 0, system.output
+
+
+@given(parsers.parse('"{album}" by {artist} is in the incoming folder'))
+def in_incoming(system, album, artist):
+    system.add_album(artist, album, into=system.incoming)
+
+
 @given("the Telegram bot runs for me")
 def telegram_bot(system):
     system.telegram = FakeTelegram()
@@ -140,6 +150,14 @@ def is_playing(system, album):
     system.wait_until_playing(album)
 
 
+@when(parsers.parse('I send "/queue {album}" to the bot'))
+def send_queue(system, album):
+    # A freshly imported album reaches MPD a moment after beets is done.
+    from system import wait_for
+    wait_for(lambda: system.mpd().search("album", album), f"MPD to know {album}")
+    system.telegram.message(ME, f"/queue {album}")
+
+
 @then(parsers.parse('track {track:d} of "{album}" is playing'))
 def track_is_playing(system, track, album):
     system.wait_until_playing(album, track)
@@ -177,9 +195,32 @@ def heard_times(system, album, times):
     assert len(finished) == int(times)
 
 
+@when(parsers.parse('I press "{label}" on the same question'))
+def press_again(system, label):
+    system.telegram.press(ME, label, message_id=system.question)
+    system.telegram.wait_for_reply(ME, "Already decided.")
+
+
+@when(parsers.parse('I press "{label}"'))
+def press(system, label):
+    system.question = system.telegram.press(ME, label)
+
+
 @then(parsers.parse('the bot answers "{text}"'))
 def bot_answers(system, text):
-    system.telegram.wait_for_reply(ME, text)
+    system.telegram.wait_for_reply(ME, text.replace("\\n", "\n"))
+
+
+@then(parsers.parse('the bot asks "{text}"'))
+def bot_asks(system, text):
+    system.question = system.telegram.wait_for_message_starting(ME, text)
+
+
+@then(parsers.parse('the question turns into "{text}"'))
+def question_turns_into(system, text):
+    from system import wait_for
+    wait_for(lambda: system.telegram.messages[system.question]["text"] == text,
+             f"the question to say {text!r}; it says {system.telegram.messages[system.question]['text']!r}")
 
 
 @then(parsers.parse('the bot answers the stranger "{text}"'))

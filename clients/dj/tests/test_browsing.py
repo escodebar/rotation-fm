@@ -90,3 +90,27 @@ def test_queue_with_an_artist_picks_among_shared_titles(client):
     dj.queue(client, "Night", artist="Suede")
 
     assert current_album(client) == "Night Thoughts"
+
+
+def test_status_asks_mpd_for_its_state_once(client):
+    # Regression: the music started between two questions to MPD, and
+    # status said "stop" with an album, which the Telegram player can't show.
+    dj.queue(client, "Love Letters")
+    client.stop()
+
+    class StartsMeanwhile:
+        """MPD as it starts playing right after the first question."""
+
+        def __init__(self):
+            self.asked = 0
+
+        def status(self):
+            self.asked += 1
+            if self.asked == 2:
+                client.play()
+            return client.status()
+
+        def __getattr__(self, name):
+            return getattr(client, name)
+
+    assert dj.status(StartsMeanwhile()) == {"state": "stop", "album": None, "next": None}

@@ -156,38 +156,47 @@ audio_output {{
         """beets takes the albums as they are tagged; MPD rescans."""
         result = self.run("beet", "import", "-q", "-A", "-C", str(self.music))
         assert result.returncode == 0, self.output
-        client = self.mpd()
-        client.update()
-        wait_for(lambda: "updating_db" not in client.status(), "MPD's rescan")
+        self.mpd("update")
+        wait_for(lambda: "updating_db" not in self.mpd("status"), "MPD's rescan")
 
     # --- MPD ------------------------------------------------------------------
 
-    def mpd(self):
+    def mpd(self, command, *args):
+        """Run an MPD command on a connection of its own, closed afterwards:
+        checks run many times a second, and MPD takes 100 connections at most."""
         client = mpd.MPDClient()
         client.connect("127.0.0.1", self.mpd_port)
-        return client
+        try:
+            if command == "current":  # two commands, one moment
+                return client.status()["state"], client.currentsong()
+            return getattr(client, command)(*args)
+        finally:
+            client.disconnect()
 
     def state(self):
-        return self.mpd().status()["state"]
+        return self.mpd("status")["state"]
 
     def current(self):
         """(album, track number) playing, or None."""
-        client = self.mpd()
-        if client.status()["state"] != "play":
+        state, song = self.mpd("current")
+        if state != "play":
             return None
-        song = client.currentsong()
         return song.get("album"), int(song.get("track", "0"))
 
     def queued_albums(self):
         albums = []
-        for song in self.mpd().playlistinfo():
+        for song in self.mpd("playlistinfo"):
             if not albums or albums[-1] != song["album"]:
                 albums.append(song["album"])
         return albums
 
     def wait_until_playing(self, album, track=None):
-        wait_for(lambda: (c := self.current()) and c[0] == album and (track is None or c[1] == track),
-                 f"{album} track {track or 1} to play")
+        try:
+            wait_for(lambda: (c := self.current()) and c[0] == album and (track is None or c[1] == track),
+                     f"{album} track {track or 1} to play")
+        except AssertionError as error:
+            raise AssertionError(f"{error}; MPD is at {self.state()}, {self.current()}, "
+                                 f"its queue holds {self.queued_albums()}") from None
 
     def wait_until_stopped(self):
         wait_for(lambda: self.state() == "stop", "the music to stop", timeout=TIMEOUT + 2 * TRACK_SECONDS * 4)

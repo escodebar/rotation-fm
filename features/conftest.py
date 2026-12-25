@@ -87,9 +87,9 @@ def start(system, album):
 @when(parsers.parse("I pause for {seconds:d} seconds during track {track:d}"))
 def pause(system, seconds, track):
     into_track(system, track)
-    system.mpd().pause(1)
+    system.mpd("pause", 1)
     time.sleep(seconds)
-    system.mpd().pause(0)
+    system.mpd("pause", 0)
 
 
 @when("I let it play to the end")
@@ -101,7 +101,7 @@ def play_to_the_end(system):
 @when(parsers.parse("I stop during track {track:d}"))
 def stop(system, track):
     into_track(system, track)
-    system.mpd().stop()
+    system.mpd("stop")
     system.settle()
 
 
@@ -169,7 +169,7 @@ def is_playing(system, album):
 def send_queue(system, album):
     # A freshly imported album reaches MPD a moment after beets is done.
     from system import wait_for
-    wait_for(lambda: system.mpd().search("album", album), f"MPD to know {album}")
+    wait_for(lambda: system.mpd("search", "album", album), f"MPD to know {album}")
     system.telegram.message(ME, f"/queue {album}")
 
 
@@ -193,7 +193,7 @@ def queue_holds(system, albums):
 
 @then("each album in the queue has its tracks together and in order")
 def albums_together(system):
-    queue = [(s["album"], int(s["track"])) for s in system.mpd().playlistinfo()]
+    queue = [(s["album"], int(s["track"])) for s in system.mpd("playlistinfo")]
     albums = system.queued_albums()
     assert sorted(albums) == sorted(set(albums)), f"an album is split up: {albums}"
     for album in albums:

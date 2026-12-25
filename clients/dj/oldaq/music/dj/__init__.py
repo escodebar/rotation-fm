@@ -69,10 +69,10 @@ def connect():
     return client
 
 
-def current_album_end(client):
+def current_album_end(client, state=None):
     """Position right after the current album's last track in the queue, or
-    None if nothing is playing (or paused)."""
-    if client.status().get("state") not in ("play", "pause"):
+    None if nothing is playing (or paused). Pass MPD's state if already asked."""
+    if (state or client.status().get("state")) not in ("play", "pause"):
         return None  # stopped: MPD may still point at a song, but nothing plays
     song = client.currentsong()
     if not song:
@@ -131,7 +131,7 @@ def albums(client, as_json=False):
 def status(client):
     """What's playing and what comes next, as a dict."""
     state = client.status().get("state", "stop")
-    end = current_album_end(client)
+    end = current_album_end(client, state)  # the same state: music may start meanwhile
     if end is None:
         return {"state": "stop", "album": None, "next": None}
     queue = client.playlistinfo()

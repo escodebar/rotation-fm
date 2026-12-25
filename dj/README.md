@@ -18,13 +18,13 @@ dj show <playlist-name>     # regenerate the playlist and list its albums
 dj playlists                # list the smart playlists
 ```
 
-- `play` runs the [playlist generator](../../playlist-generator/README.md) for
+- `play` runs the [playlist generator](../playlist-generator/README.md) for
   that playlist, replaces MPD's queue with it and starts playing from the
   first album. Random and single mode are turned off so albums play in order.
   Playlist names are matched loosely: `flavor-of-the-month` or `"Flavor of the Month"`.
 - `skip` jumps to the first track of the next album in the queue. Skipping
   the last album stops playback. Per the
-  [definitions](../../playlist-generator/README.md#definitions), this counts as
+  [definitions](../playlist-generator/README.md#definitions), this counts as
   skipping the album.
 - `queue` finds the album by title (case-insensitive; part of the title works
   if it is unambiguous) and inserts it right after the current album (also
@@ -35,7 +35,7 @@ dj playlists                # list the smart playlists
   several artists share.
 - `queue --now` puts the album right after the current one and jumps to it,
   so the playlist goes on after it. Per the
-  [definitions](../../playlist-generator/README.md#definitions), this counts as
+  [definitions](../playlist-generator/README.md#definitions), this counts as
   skipping the album that was playing.
 - `status` prints `Playing`, `Paused` or `Stopped`, the current album and the
   next one in the queue:

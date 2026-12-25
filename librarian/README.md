@@ -15,7 +15,7 @@ in, and takes care of what's there.
 
 Copy albums (one folder per album) into one of the incoming folders, then tell
 the librarian to look for them: `librarian import`, or `/import` in the
-[Telegram bot](../clients/telegram-bot/README.md).
+[Telegram bot](../telegram-bot/README.md).
 
 - Albums beets matches confidently on MusicBrainz are imported: tagged, filed
   into the music directory, and MPD is told to rescan.

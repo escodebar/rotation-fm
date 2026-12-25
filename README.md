@@ -32,12 +32,17 @@ buy it on vinyl.
 ## How it works
 
 ```
- clients ──────────────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
- (dj, telegram, mpc)     (mpd)              records what                   │
+ dj, telegram-bot ─────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
+ or any MPD client       (mpd)              records what                   │
                             ▲               you play                       │
                             └──── playlist-generator ◀─────────────────────┘
                                   creates playlists
 ```
+
+Any MPD client can play the music (`mpc`, ncmpcpp, a phone app): what's played
+is recorded at MPD, not in the client, and the smart playlists show up in every
+client as MPD playlists. [dj](dj/README.md) plays them album by album from the
+command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 
 ### Configuration
 
@@ -71,9 +76,9 @@ dj queue "Some Album" # play an album after the current one
 librarian import      # "look, I brought you this": import new music
 ```
 
-See [dj](clients/dj/README.md) and the [librarian](librarian/README.md); `smart-playlists` regenerates playlists
+See [dj](dj/README.md) and the [librarian](librarian/README.md); `smart-playlists` regenerates playlists
 without playing them. To do the same from your phone, run the
-[Telegram bot](clients/telegram-bot/README.md).
+[Telegram bot](telegram-bot/README.md).
 
 ## License
 

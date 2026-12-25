@@ -1,7 +1,7 @@
 # Telegram Bot
 
 Control the music from your phone: the same as [dj](../dj/README.md) and the
-[librarian](../../librarian/README.md), through Telegram. Every action runs
+[librarian](../librarian/README.md), through Telegram. Every action runs
 `dj` or `librarian`, so it behaves exactly the same.
 
 ## The player

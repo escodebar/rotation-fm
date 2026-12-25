@@ -26,10 +26,10 @@
           listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
           playlist-generator = pkgs.callPackage ./playlist-generator/package.nix {};
           librarian = pkgs.callPackage ./librarian/package.nix {};
-          dj = pkgs.callPackage ./clients/dj/package.nix {
+          dj = pkgs.callPackage ./dj/package.nix {
             inherit playlist-generator;
           };
-          telegram-bot = pkgs.callPackage ./clients/telegram-bot/package.nix {inherit dj librarian;};
+          telegram-bot = pkgs.callPackage ./telegram-bot/package.nix {inherit dj librarian;};
         };
         # nix flake check: every package builds and its tests pass, and the
         # whole system behaves as its features describe.

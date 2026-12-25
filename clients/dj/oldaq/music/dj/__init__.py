@@ -161,6 +161,23 @@ def print_status(client, as_json=False, follow=False):
         client.idle("player", "playlist")
 
 
+def cover(client):
+    """Write the cover of the album playing: its folder's image, else the
+    one embedded in the track."""
+    if current_album_end(client) is None:
+        sys.exit("dj: nothing is playing")
+    song = client.currentsong()
+    for command in (client.albumart, client.readpicture):
+        try:
+            picture = command(song["file"])
+        except mpd.CommandError:  # albumart: no image in the folder
+            continue
+        if picture.get("binary"):
+            sys.stdout.buffer.write(picture["binary"])
+            return
+    sys.exit(f"dj: {album_name(song)} has no cover")
+
+
 def playlists():
     """The smart playlists, also those never generated (MPD doesn't know them yet)."""
     result = subprocess.run(["smart-playlists", "--list"])
@@ -232,6 +249,7 @@ def main(argv=None):
     albums_parser.add_argument("--json", action="store_true")
     status_parser = commands.add_parser("status", help="what's playing, and what comes next")
     status_parser.add_argument("--json", action="store_true")
+    commands.add_parser("cover", help="write the cover of the album playing to the output")
     status_parser.add_argument("--follow", action="store_true", help="print again when the album changes")
     import_parser = commands.add_parser("import", help="look for new music in the incoming folders")
     import_parser.add_argument("--json", action="store_true")
@@ -268,6 +286,8 @@ def main(argv=None):
         show(client, args.playlist, args.json)
     elif args.command == "albums":
         albums(client, args.json)
+    elif args.command == "cover":
+        cover(client)
     elif args.command == "status":
         try:
             print_status(client, args.json, args.follow)

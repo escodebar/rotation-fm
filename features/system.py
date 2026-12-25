@@ -9,10 +9,15 @@ short to keep the scenarios quick.
 import json
 import os
 import socket
+import struct
 import subprocess
 import threading
 import time
+import zlib
 from datetime import datetime, timedelta, timezone
+from email import policy
+from email.parser import BytesParser
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -133,6 +138,11 @@ audio_output {{
 
     # --- The library ------------------------------------------------------------
 
+    def give_cover(self, album, image):
+        """Put a cover image in the album's folder, where MPD looks for one."""
+        folder = self.music / Path(self.albums[album][0]).parent
+        (folder / "cover.png").write_bytes(image)
+
     def add_album(self, artist, album, into=None):
         """Make an album of silent tracks, in the music folder or another one."""
         folder = (into or self.music) / artist / album
@@ -243,6 +253,15 @@ audio_output {{
         return albums
 
 
+def png(red, green, blue, size=8):
+    """A real PNG of one color: covers that tell albums apart."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes([red, green, blue]) * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 class FakeTelegram:
     """Stands in for api.telegram.org: hands the bot messages and button
     presses, and keeps the messages it sends and edits."""
@@ -251,7 +270,8 @@ class FakeTelegram:
 
     def __init__(self):
         self.updates = []
-        self.messages = {}  # message id -> {"chat", "text", "buttons", "offered"}
+        self.messages = {}  # message id -> {"chat", "text" (or caption), "photo", "buttons", "offered"}
+        self.photos = {}  # file id -> the image's bytes
         self.next_id = 1
         self.lock = threading.Lock()
         fake = self
@@ -275,13 +295,32 @@ class FakeTelegram:
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
 
-    @staticmethod
-    def parse(content_type, body):
-        """Bots send JSON, or form fields whose values may be JSON."""
+    def parse(self, content_type, body):
+        """Bots send JSON, form fields whose values may be JSON, or files as
+        multipart forms: a file becomes the id the fake gives it."""
         if not body:
             return {}
         if "json" in content_type:
             return json.loads(body)
+        if "multipart" in content_type:
+            form = BytesParser(policy=policy.default).parsebytes(f"Content-Type: {content_type}\r\n\r\n".encode() + body)
+            params, files = {}, {}
+            for part in form.iter_parts():
+                field, value = part.get_param("name", header="content-disposition"), part.get_payload(decode=True)
+                if part.get_filename():
+                    files[field] = self.store(value)
+                else:
+                    params[field] = value.decode()
+            for key, value in list(params.items()):
+                try:
+                    params[key] = json.loads(value)
+                except ValueError:
+                    pass
+            params.update(files)
+            media = params.get("media")
+            if isinstance(media, dict) and str(media.get("media", "")).startswith("attach://"):
+                media["media"] = files[media["media"][len("attach://"):]]
+            return params
         params = {}
         for key, values in parse_qs(body.decode()).items():
             try:
@@ -289,6 +328,11 @@ class FakeTelegram:
             except ValueError:
                 params[key] = values[-1]
         return params
+
+    def store(self, image):
+        file_id = "photo-" + sha256(image).hexdigest()[:16]
+        self.photos[file_id] = image
+        return file_id
 
     def take_id(self):
         with self.lock:
@@ -298,7 +342,13 @@ class FakeTelegram:
     def message_object(self, message_id):
         message = self.messages[message_id]
         result = {"message_id": message_id, "date": int(time.time()), "from": self.BOT,
-                  "chat": {"id": message["chat"], "type": "private"}, "text": message["text"]}
+                  "chat": {"id": message["chat"], "type": "private"}}
+        if message.get("photo"):
+            result["caption"] = message["text"]
+            result["photo"] = [{"file_id": message["photo"], "file_unique_id": message["photo"],
+                                "width": 320, "height": 320}]
+        else:
+            result["text"] = message["text"]
         if message["buttons"]:
             result["reply_markup"] = {"inline_keyboard": message["buttons"]}
         return result
@@ -311,19 +361,25 @@ class FakeTelegram:
             offset = int(params.get("offset") or 0)
             with self.lock:
                 return [u for u in self.updates if u["update_id"] >= offset]
-        if method == "sendMessage":
+        if method in ("sendMessage", "sendPhoto"):
             buttons = (params.get("reply_markup") or {}).get("inline_keyboard", [])
             message_id = self.take_id()
             with self.lock:
-                self.messages[message_id] = {"chat": int(params["chat_id"]), "text": params["text"],
-                                             "buttons": buttons, "offered": buttons}
+                self.messages[message_id] = {
+                    "chat": int(params["chat_id"]), "text": params.get("text", params.get("caption", "")),
+                    "photo": params.get("photo"), "buttons": buttons, "offered": buttons}
             return self.message_object(message_id)
-        if method in ("editMessageText", "editMessageReplyMarkup"):
+        if method in ("editMessageText", "editMessageReplyMarkup", "editMessageCaption", "editMessageMedia"):
             message_id = int(params["message_id"])
             with self.lock:
                 message = self.messages[message_id]
                 if method == "editMessageText":
                     message["text"] = params["text"]
+                if method == "editMessageCaption":
+                    message["text"] = params.get("caption", "")
+                if method == "editMessageMedia":
+                    message["photo"] = params["media"]["media"]
+                    message["text"] = params["media"].get("caption", "")
                 buttons = (params.get("reply_markup") or {}).get("inline_keyboard", [])
                 message["buttons"] = buttons
                 message["offered"] = message["offered"] + buttons

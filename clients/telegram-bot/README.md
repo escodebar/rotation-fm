@@ -5,10 +5,11 @@ Telegram. Every action runs `dj`, so it behaves exactly the same.
 
 ## The player
 
-`/start` shows the player: one message that says what's playing, and buttons
-to control it.
+`/start` shows the player: one message with the album's cover, what's
+playing, and buttons to control it.
 
 ```
+[ the cover of Love Letters ]
 ▶ Metronomy - Love Letters
 Next: Metronomy - Summer 08
 
@@ -16,12 +17,16 @@ Next: Metronomy - Summer 08
 ```
 
 The player updates itself when the album changes, or when the music is
-paused, resumed or stopped (not on every track). Everyone allowed has their
+paused, resumed or stopped (not on every track). The cover comes from MPD
+(`dj cover`): a cover image in the album's folder, or one embedded in its
+files. When there is none, or nothing plays, the player shows a plain square.
+beets' `fetchart` plugin puts a `cover.jpg` in each album's folder as it
+imports; `beet fetchart` does it for albums imported before. Everyone allowed has their
 own player; `/start` again moves it to the bottom of the chat. After the bot
 restarts, `/start` brings it back.
 
 Tapping through the player edits that same message instead of sending new
-ones, so the chat stays clean. "◀ Back" leads back up, to the player in the end.
+ones, so the chat stays clean; the cover stays while you browse. "◀ Back" leads back up, to the player in the end.
 
 - **💿 Albums:** the artists, ten per page with "◀ Previous" and "Next ▶".
   Tapping an artist shows their albums; tapping an album shows what to do

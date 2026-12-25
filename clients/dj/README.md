@@ -10,6 +10,7 @@ dj queue <album-name>       # play this album after the current one,
                             # then continue with the playlist
 dj queue <album-name> --now # play this album right away instead
 dj status                   # what's playing, and what comes next
+dj cover > cover.jpg        # the cover of the album playing
 dj albums                   # every album in the library
 dj show <playlist-name>     # regenerate the playlist and list its albums
 dj playlists                # list the smart playlists
@@ -49,6 +50,10 @@ dj resolve <id> --release <release-id> | --as-is | --skip
 
   With `--follow` it keeps running and prints again whenever the album or the
   state changes (not on every track).
+- `cover` writes the cover of the album playing (or paused) to its output, as
+  it is stored: an image in the album's folder (`cover.jpg`, `cover.png`, ...)
+  first, else one embedded in the track. Without a cover or nothing playing,
+  it says so and exits with 1.
 - `albums` lists every album MPD knows, one `artist - album` per line, sorted
   by artist, then album.
 - `playlists` lists every smart playlist the generator makes, also those

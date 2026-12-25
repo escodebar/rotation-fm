@@ -4,9 +4,11 @@ import asyncio
 import json
 import logging
 import os
+import struct
 import sys
+import zlib
 
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
 from telegram.error import BadRequest
 from telegram.ext import (
     Application,
@@ -265,23 +267,85 @@ async def current_status():
         return None
 
 
+def square(gray=48, size=320):
+    """A plain PNG square: the player's picture when there is no cover."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes([gray]) * 3 * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+NO_COVER = square()
+
+
+async def cover_image():
+    """The cover of the album playing, from `dj cover`; None without one."""
+    try:
+        process = await asyncio.create_subprocess_exec(
+            "dj", "cover", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        image, _ = await asyncio.wait_for(process.communicate(), timeout=60)
+    except (OSError, asyncio.TimeoutError):
+        return None
+    return image if process.returncode == 0 and image else None
+
+
 class Players:
-    """The player message of each chat, and whether it shows the player now."""
+    """The player message of each chat: a photo (the cover) with a caption."""
 
     def __init__(self):
         self.status = None
-        # chat id -> (message id, shows the player, what dj said last)
+        # chat id -> {"message": id, "showing": the player (not browsing),
+        #             "note": what dj said last, "cover": the album whose cover it shows}
         self.messages = {}
+        self.uploaded = {}  # album -> Telegram's file id for its cover (or the square)
+
+    async def picture(self):
+        """(album, photo): the cover for what plays, as a file id once uploaded."""
+        album = name(self.status["album"]) if self.status and self.status["album"] else None
+        if album in self.uploaded:
+            return album, self.uploaded[album]
+        return album, (await cover_image() if album else None) or NO_COVER
+
+    def remember(self, album, message):
+        if message is not True and message.photo:
+            self.uploaded[album] = message.photo[-1].file_id
+
+    async def create(self, bot, chat_id):
+        if self.status is None:
+            self.status = await current_status()
+        album, photo = await self.picture()
+        message = await bot.send_photo(chat_id, photo, caption=player_text(self.status),
+                                       reply_markup=keyboard(PLAYER_BUTTONS))
+        self.remember(album, message)
+        self.messages[chat_id] = {"message": message.message_id, "showing": True, "note": None, "cover": album}
+
+    async def draw(self, bot, chat_id):
+        player = self.messages[chat_id]
+        text = player_text(self.status, player["note"])
+        album, photo = await self.picture()
+        if album == player["cover"]:
+            await edit(bot, chat_id, player["message"], text, PLAYER_BUTTONS)
+            return
+        try:
+            message = await bot.edit_message_media(InputMediaPhoto(photo, caption=text), chat_id=chat_id,
+                                                   message_id=player["message"], reply_markup=keyboard(PLAYER_BUTTONS))
+        except BadRequest as error:
+            log.warning("could not update a player: %s", error)
+            return
+        self.remember(album, message)
+        player["cover"] = album
 
     async def show(self, bot, chat_id, message_id, note=None):
         """Show the player, with what dj said about the last action until the next one."""
-        self.messages[chat_id] = (message_id, True, note)
+        player = self.messages.setdefault(chat_id, {"cover": None})
+        player.update(message=message_id, showing=True, note=note)
         if self.status is None:
             self.status = await current_status()
-        await edit(bot, chat_id, message_id, player_text(self.status, note), PLAYER_BUTTONS)
+        await self.draw(bot, chat_id)
 
     def browsing(self, chat_id, message_id):
-        self.messages[chat_id] = (message_id, False, None)
+        self.messages.setdefault(chat_id, {"cover": None}).update(message=message_id, showing=False, note=None)
 
     async def follow(self, bot):
         """Update every player showing, whenever the album changes."""
@@ -295,9 +359,9 @@ class Players:
                         self.status = json.loads(line)
                     except ValueError:
                         continue
-                    for chat_id, (message_id, showing, note) in list(self.messages.items()):
-                        if showing:
-                            await edit(bot, chat_id, message_id, player_text(self.status, note), PLAYER_BUTTONS)
+                    for chat_id, player in list(self.messages.items()):
+                        if player["showing"]:
+                            await self.draw(bot, chat_id)
                 await process.wait()
             except Exception:
                 log.exception("could not follow the music")
@@ -307,9 +371,10 @@ class Players:
 
 
 async def edit(bot, chat_id, message_id, text, buttons):
+    """Change the player's caption and buttons; its picture stays."""
     try:
-        await bot.edit_message_text(text, chat_id=chat_id, message_id=message_id,
-                                    reply_markup=keyboard(buttons))
+        await bot.edit_message_caption(chat_id=chat_id, message_id=message_id, caption=text,
+                                       reply_markup=keyboard(buttons))
     except BadRequest as error:
         if "not modified" not in str(error):
             log.warning("could not update a player: %s", error)
@@ -320,11 +385,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     if chat_id in players.messages:  # only one player per chat: the newest
         try:
-            await context.bot.delete_message(chat_id, players.messages[chat_id][0])
+            await context.bot.delete_message(chat_id, players.messages[chat_id]["message"])
         except BadRequest:
             pass
-    message = await update.effective_message.reply_text("...")
-    await players.show(context.bot, chat_id, message.message_id)
+    await players.create(context.bot, chat_id)
 
 
 async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):

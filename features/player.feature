@@ -1,6 +1,6 @@
 Feature: The player in Telegram
-  One message that says what's playing, follows the music, and lets me
-  choose what plays next.
+  One message with the album's cover that says what's playing, follows the
+  music, and lets me choose what plays next.
 
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
@@ -68,3 +68,26 @@ Feature: The player in Telegram
     And I press "◀ Back"
     And I press "◀ Back"
     Then the player says "▶ Metronomy - Love Letters"
+
+  Scenario: The player shows the cover of the album playing
+    Given "Love Letters" has a cover
+    And "Summer 08" has a cover
+    And I queue "Love Letters"
+    And I queue "Summer 08"
+    When I open the player
+    Then the player shows the cover of "Love Letters"
+    When I press "⏭ Skip"
+    Then the player shows the cover of "Summer 08"
+
+  Scenario: Without a cover the player shows a plain square
+    Given I queue "The English Riviera"
+    When I open the player
+    Then the player shows no cover
+
+  Scenario: The cover stays while browsing
+    Given "Love Letters" has a cover
+    And I queue "Love Letters"
+    When I open the player
+    And I press "💿 Albums"
+    Then the player says "Artists"
+    And the player shows the cover of "Love Letters"

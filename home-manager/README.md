@@ -37,7 +37,7 @@ modules, then:
   programs.beets = {
     enable = true;
     settings.directory = "/home/me/Music"; # must be MPD's musicDirectory
-    settings.plugins = ["musicbrainz"];   # where releases are looked up
+    settings.plugins = ["musicbrainz" "fetchart"]; # releases, and their covers
     mpdIntegration.enableUpdate = true;   # MPD rescans after imports
   };
 

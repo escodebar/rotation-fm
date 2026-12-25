@@ -25,6 +25,7 @@ def titles(text):
 
 @pytest.fixture
 def system(tmp_path):
+    COVERS.clear()
     system = System(tmp_path)
     system.start()
     yield system
@@ -131,6 +132,34 @@ def play(system, playlist, shuffled):
 def open_player(system):
     system.telegram.message(ME, "/start")
     system.player = system.telegram.wait_for_message_with_button(ME, "💿 Albums")
+
+
+COVERS = {}  # album -> its cover in this scenario
+
+
+@given(parsers.parse('"{album}" has a cover'))
+def has_cover(system, album):
+    from system import png
+    COVERS[album] = png(len(COVERS) * 60 % 256, 100, 200)
+    system.give_cover(album, COVERS[album])
+
+
+def player_photo(system):
+    message = system.telegram.messages[system.player]
+    return system.telegram.photos.get(message["photo"])
+
+
+@then(parsers.parse('the player shows the cover of "{album}"'))
+def shows_cover(system, album):
+    from system import wait_for
+    wait_for(lambda: player_photo(system) == COVERS[album], f"the player to show the cover of {album}")
+
+
+@then("the player shows no cover")
+def shows_no_cover(system):
+    from system import wait_for
+    wait_for(lambda: player_photo(system) is not None, "the player to show a picture")
+    assert player_photo(system) not in COVERS.values()
 
 
 @then(parsers.parse('the player says "{text}"'))

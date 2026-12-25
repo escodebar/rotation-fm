@@ -293,3 +293,38 @@ def test_an_empty_playlist_cannot_be_played():
 
     assert text == "Top 10: 0 album(s)"
     assert labels(buttons) == ["◀ Back"]
+
+
+# --- The cover ------------------------------------------------------------------
+
+import struct  # noqa: E402
+import zlib  # noqa: E402
+
+from oldaq.music.telegram_bot import NO_COVER, Players  # noqa: E402
+
+
+def test_the_plain_square_is_a_real_png():
+    assert NO_COVER[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", NO_COVER[16:24])
+    data_length = struct.unpack(">I", NO_COVER[33:37])[0]
+    pixels = zlib.decompress(NO_COVER[41:41 + data_length])
+
+    assert (width, height) == (320, 320)
+    assert len(pixels) == height * (1 + 3 * width)  # a filter byte, then RGB per row
+
+
+def test_a_cover_is_uploaded_once(monkeypatch):
+    asked = []
+
+    async def cover_image():
+        asked.append(1)
+        return b"the cover"
+
+    monkeypatch.setattr(bot_module, "cover_image", cover_image)
+    players = Players()
+    players.status = {"state": "play", "album": {"artist": "Metronomy", "album": "Love Letters"}, "next": None}
+
+    assert run(players.picture()) == ("Metronomy - Love Letters", b"the cover")
+    players.remember("Metronomy - Love Letters", SimpleNamespace(photo=[SimpleNamespace(file_id="AgAD1")]))
+    assert run(players.picture()) == ("Metronomy - Love Letters", "AgAD1")
+    assert len(asked) == 1

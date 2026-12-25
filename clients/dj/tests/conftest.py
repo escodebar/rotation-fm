@@ -6,6 +6,8 @@ so the tests run against MPD itself rather than an imitation of it.
 
 import shutil
 import socket
+import struct
+import zlib
 import subprocess
 import time
 from pathlib import Path
@@ -25,6 +27,20 @@ ALBUMS = {
 }
 
 
+def png(red, green, blue, size=8):
+    """A real PNG of one color: covers that tell albums apart."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes([red, green, blue]) * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+# Covers: one as an image in the album's folder, one embedded in the files.
+FOLDER_COVER = ("Love Letters", png(200, 0, 0))
+EMBEDDED_COVER = ("Night Thoughts", png(0, 0, 200))
+
+
 def make_album(directory, artist, album, tracks):
     folder = directory / artist / album
     folder.mkdir(parents=True)
@@ -38,6 +54,13 @@ def make_album(directory, artist, album, tracks):
              "-o", str(folder / f"{n:02} Track {n}.flac"), "-"],
             input=silence, check=True,
         )
+    if album == FOLDER_COVER[0]:
+        (folder / "cover.png").write_bytes(FOLDER_COVER[1])
+    if album == EMBEDDED_COVER[0]:
+        (folder / "embedded.png").write_bytes(EMBEDDED_COVER[1])
+        for track in sorted(folder.glob("*.flac")):
+            subprocess.run(["metaflac", f"--import-picture-from={folder / 'embedded.png'}", str(track)], check=True)
+        (folder / "embedded.png").unlink()
 
 
 def free_port():

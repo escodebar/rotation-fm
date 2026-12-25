@@ -143,3 +143,22 @@ def test_music_outside_the_library_is_ignored(albums, lookup):
     history.listen("S8/1.flac", "S8/2.flac")
 
     assert count(albums, lookup, history) == {1: (0, 0), 2: (1, 0)}
+
+
+def test_a_track_played_to_its_end_means_the_album_was_heard(albums, lookup):
+    history = History()
+    history.listen("S8/2.flac")  # one track, out of order: not a play
+
+    count(albums, lookup, history)
+
+    assert albums[2].heard and not albums[2].plays
+    assert not albums[1].heard
+
+
+def test_a_track_started_and_left_is_not_heard(albums, lookup):
+    history = History()
+    history.abandon("LL/1.flac")
+
+    count(albums, lookup, history)
+
+    assert not albums[1].heard

@@ -250,6 +250,35 @@ audio_output {{
                 self.post_event({"type": "finish", "file": track, "time": clock.isoformat(),
                                  "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
 
+    def heard_track_before(self, album, track, days_ago):
+        """Heard one track of the album to its end, and nothing else of it."""
+        clock = datetime.now(timezone.utc) - timedelta(days=days_ago) + self.history_offset
+        self.history_offset += timedelta(hours=1)
+        file = self.albums[album][track - 1]
+        self.post_event({"type": "start", "file": file, "time": clock.isoformat()})
+        clock += timedelta(seconds=TRACK_SECONDS)
+        self.post_event({"type": "finish", "file": file, "time": clock.isoformat(),
+                         "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
+
+    def skipped_before(self, album, times, days_ago):
+        """Started the album, then chose another one: a skip, each time. The
+        other one is heard to its end, so it isn't skipped in turn."""
+        start = datetime.now(timezone.utc) - timedelta(days=days_ago) + self.history_offset
+        self.history_offset += timedelta(hours=times + 1)
+        other = next(a for a in self.albums if a != album)
+        for n in range(times):
+            clock = start + timedelta(hours=n)
+            first = self.albums[album][0]
+            self.post_event({"type": "start", "file": first, "time": clock.isoformat()})
+            clock += timedelta(seconds=1)
+            self.post_event({"type": "interrupt", "file": first, "time": clock.isoformat(),
+                             "listened": 1, "duration": TRACK_SECONDS})
+            for track in self.albums[other]:
+                self.post_event({"type": "start", "file": track, "time": clock.isoformat()})
+                clock += timedelta(seconds=TRACK_SECONDS)
+                self.post_event({"type": "finish", "file": track, "time": clock.isoformat(),
+                                 "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
+
     # --- Playlists --------------------------------------------------------------
 
     def playlist(self, name):

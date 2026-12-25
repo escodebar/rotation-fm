@@ -47,6 +47,16 @@ def heard_before(system, album, times, days):
     system.heard_before(album, int(times), int(days))
 
 
+@given(parsers.parse('I heard track {track:d} of "{album}" to its end, {days:d} days ago'))
+def heard_track_before(system, track, album, days):
+    system.heard_track_before(album, track, days)
+
+
+@given(parsers.re(r'I skipped "(?P<album>[^"]+)" (?P<times>\d+) times?, (?P<days>\d+) days ago'))
+def skipped_before(system, album, times, days):
+    system.skipped_before(album, int(times), int(days))
+
+
 @given("the playlists are up to date")
 def playlists_up_to_date(system):
     assert system.run("curator").returncode == 0, system.output

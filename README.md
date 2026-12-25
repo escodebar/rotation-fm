@@ -5,6 +5,26 @@ Using iTunes' smart playlists feature I created a series of playlists which
 would list newly added albums, or the most played albums, discarded albums etc.
 This repository aims to reproduce some of that functionality.
 
+## The playlists
+
+Everything here exists to make these playlists of albums, from what was
+actually listened to. They show up in every MPD client.
+
+| Playlist             | Albums                                                  | For                         |
+|----------------------|---------------------------------------------------------|-----------------------------|
+| Flavor of the Month  | the 5 most played of the past month                     | what I'm into right now     |
+| Flavor of the Season | the 15 most played of the past 3 months                 | what I'm into right now     |
+| Flavor of the Year   | the 50 most played of the past year                     | what I'm into right now     |
+| Top 10, 50 and 250   | the most played ever                                    | my all-time favourites      |
+| Unplayed             | not a single track heard yet                            | giving new music a chance   |
+| Second Chance        | played once, more than a month ago                      | a second listen before judging |
+| Discarded            | skipped at least twice, never heard to the end          | what to remove              |
+| Forgotten            | played at least 3 times, but not in the past year       | rediscovering old favourites |
+| Keepers              | played in at least 3 different quarters of the year     | what to buy on vinyl        |
+
+The [curator](curator/README.md) makes them; its README has the exact
+definitions (what counts as played, skipped, a quarter).
+
 ## Motivation
 
 People often ask me: But why not spotify?

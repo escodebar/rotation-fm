@@ -9,7 +9,7 @@ python3Packages.buildPythonApplication {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [./pyproject.toml ./oldaq ./tests];
+    fileset = lib.fileset.unions [./pyproject.toml ./README.md ./oldaq ./tests];
   };
 
   build-system = [python3Packages.hatchling];

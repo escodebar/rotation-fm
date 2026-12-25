@@ -12,6 +12,10 @@ them with fresh results.
 - An album counts as played, if it was listened to from start to end.
 - An album counts as skipped, if while playing it, I chose to play a different album
 - Most played is based on full plays
+- A track counts as heard, if it was played to its end. Starting a track and
+  skipping it after a few seconds doesn't count.
+- A quarter is a quarter of a calendar year: January to March, April to June,
+  July to September, October to December. Each year has its own four.
 
 ## Generated Playlists
 
@@ -33,6 +37,24 @@ Top 50
 Top 250
 : Contains the 250 most played albums
 
+Unplayed
+: Contains the albums of which not a single track was heard, by artist and title
+
+Second Chance
+: Contains the albums played exactly once, more than a month ago, the longest
+waiting first: one listen isn't a verdict
+
+Discarded
+: Contains the albums skipped at least twice and never played, most skipped first
+
+Forgotten
+: Contains the albums played at least 3 times, but not in the past year, most played first
+
+Keepers
+: Contains the albums played in at least 3 different quarters, the ones played
+in the most quarters first. Unlike the top lists, a few weeks of playing an
+album a lot don't make it a keeper: it has to last.
+
 ## Running it
 
 ```bash
@@ -43,7 +65,7 @@ curator --list     # the names of the playlists, one per line
 ```
 
 Without `--shuffle`, albums are in the playlist's own order: most played
-first. With `--shuffle`, the albums are shuffled as a whole:
+first, unless its definition above says otherwise. With `--shuffle`, the albums are shuffled as a whole:
 tracks stay in album order. Each run shuffles anew.
 
 Albums come from the [music library](../librarian/README.md) (beets),

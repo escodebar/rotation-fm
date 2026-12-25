@@ -28,6 +28,7 @@ class Album:
     paths: list  # absolute file paths, in album order
     plays: list = field(default_factory=list)  # times of full plays
     skips: list = field(default_factory=list)  # times of skips
+    heard: bool = False  # any of its tracks played to the end
 
 
 def read_library():
@@ -87,6 +88,8 @@ def count_plays_and_skips(albums, lookup, events):
             if album_id is not None and dirty and album is not None:
                 albums[album_id].skips.append(event["time"])
             album_id, position, dirty = album, 0, False
+        if album is not None and event["type"] == "finish":
+            albums[album].heard = True
         if album is None or album != album_id:
             continue
         if event["type"] == "start":
@@ -121,6 +124,38 @@ def most_played(limit, period=None):
     return select
 
 
+def unplayed(albums, now):
+    return sorted((a for a in albums if not a.heard), key=lambda a: a.name.casefold())
+
+
+def second_chance(albums, now):
+    """Played exactly once, more than a month ago: the longest waiting first."""
+    chosen = [a for a in albums if len(a.plays) == 1 and a.plays[0] < now - MONTH]
+    return sorted(chosen, key=lambda a: a.plays[0])
+
+
+def discarded(albums, now):
+    """Skipped at least twice and never played: most skipped first."""
+    chosen = [a for a in albums if len(a.skips) >= 2 and not a.plays]
+    return sorted(chosen, key=lambda a: (len(a.skips), max(a.skips)), reverse=True)
+
+
+def forgotten(albums, now):
+    """Played at least 3 times, but not in the past year: most played first."""
+    chosen = [a for a in albums if len(a.plays) >= 3 and max(a.plays) < now - YEAR]
+    return sorted(chosen, key=lambda a: (len(a.plays), max(a.plays)), reverse=True)
+
+
+def quarters(times):
+    return {(t.year, (t.month - 1) // 3) for t in times}
+
+
+def keepers(albums, now):
+    """Played in at least 3 different quarters: the most quarters first."""
+    chosen = [a for a in albums if len(quarters(a.plays)) >= 3]
+    return sorted(chosen, key=lambda a: (len(quarters(a.plays)), len(a.plays), max(a.plays)), reverse=True)
+
+
 PLAYLISTS = {
     "Flavor of the Month": most_played(5, MONTH),
     "Flavor of the Season": most_played(15, SEASON),
@@ -128,6 +163,11 @@ PLAYLISTS = {
     "Top 10": most_played(10),
     "Top 50": most_played(50),
     "Top 250": most_played(250),
+    "Unplayed": unplayed,
+    "Second Chance": second_chance,
+    "Discarded": discarded,
+    "Forgotten": forgotten,
+    "Keepers": keepers,
 }
 
 

@@ -64,9 +64,18 @@ def test_unknown_playlist_names_are_refused():
         find("to discover")
 
 
+def documented_playlists():
+    """The playlist names under "Generated Playlists" in the README."""
+    from pathlib import Path
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    section = readme.split("## Generated Playlists")[1].split("\n## ")[0]
+    lines = section.splitlines()
+    return [line for line, after in zip(lines, lines[1:] + [""]) if line and after.startswith(": ")]
+
+
 def test_the_playlists_are_the_documented_ones():
-    assert list(PLAYLISTS) == ["Flavor of the Month", "Flavor of the Season", "Flavor of the Year",
-                               "Top 10", "Top 50", "Top 250"]
+    assert list(PLAYLISTS) == documented_playlists()
+    assert "Unplayed" in PLAYLISTS and "Top 10" in PLAYLISTS  # the README was read
 
 
 def test_writes_an_m3u_with_absolute_paths_in_album_order(tmp_path):
@@ -94,3 +103,60 @@ def test_list_prints_the_names_without_generating(capsys, monkeypatch, tmp_path)
 
     assert capsys.readouterr().out.splitlines() == list(curator.PLAYLISTS)
     assert list(tmp_path.iterdir()) == []
+
+
+# --- Unplayed, Discarded, Forgotten, Keepers ---------------------------------
+
+
+def skipped(a, *days_ago):
+    a.skips = [NOW - timedelta(days=d) for d in days_ago]
+    return a
+
+
+def heard(a):
+    a.heard = True
+    return a
+
+
+def test_unplayed_lists_albums_not_a_track_was_heard_of_by_artist_and_title():
+    albums = [album("Suede - Night Thoughts"), heard(album("Metronomy - Summer 08")),
+              album("metronomy - Love Letters"), heard(album("Blur - Parklife", 3))]
+
+    assert names(PLAYLISTS["Unplayed"](albums, NOW)) == ["metronomy - Love Letters", "Suede - Night Thoughts"]
+
+
+def test_discarded_lists_albums_skipped_twice_and_never_played_most_skipped_first():
+    albums = [skipped(album("Once"), 1), skipped(album("Twice"), 1, 2), skipped(album("Thrice"), 1, 2, 3),
+              skipped(album("Played too", 5), 1, 2, 3)]
+
+    assert names(PLAYLISTS["Discarded"](albums, NOW)) == ["Thrice", "Twice"]
+
+
+def test_forgotten_lists_albums_played_3_times_but_not_in_the_past_year():
+    albums = [album("Old favourite", 400, 500, 600, 700), album("Still played", 10, 400, 500),
+              album("Twice, long ago", 400, 500), album("Old", 370, 380, 390)]
+
+    assert names(PLAYLISTS["Forgotten"](albums, NOW)) == ["Old favourite", "Old"]
+
+
+def test_a_few_weeks_of_playing_an_album_a_lot_doesnt_make_it_a_keeper():
+    # NOW is in December 2026: 10, 20, ... days ago are this quarter.
+    albums = [album("Fad", 1, 3, 5, 7, 9, 11, 13, 15, 17, 19),
+              album("Lasting", 10, 100, 200),  # Oct-Dec, Jul-Sep, Apr-Jun 2026
+              album("Lasting longer", 10, 100, 200, 300, 400)]
+
+    assert names(PLAYLISTS["Keepers"](albums, NOW)) == ["Lasting longer", "Lasting"]
+
+
+def test_each_year_has_its_own_quarters():
+    a_year = 365
+    albums = [album("Every December", 10, 10 + a_year, 10 + 2 * a_year)]
+
+    assert names(PLAYLISTS["Keepers"](albums, NOW)) == ["Every December"]
+
+
+def test_second_chance_lists_albums_played_once_more_than_a_month_ago():
+    albums = [album("Once, long ago", 200), album("Once, lately", 5), album("Twice", 100, 200),
+              album("Once, a while ago", 60), album("Never")]
+
+    assert names(PLAYLISTS["Second Chance"](albums, NOW)) == ["Once, long ago", "Once, a while ago"]

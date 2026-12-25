@@ -319,6 +319,10 @@ class FakeTelegram:
                 message["buttons"] = buttons
                 message["offered"] = message["offered"] + buttons
             return self.message_object(message_id)
+        if method == "deleteMessage":
+            with self.lock:
+                self.messages.pop(int(params["message_id"]), None)
+            return True
         return True  # setMyCommands, answerCallbackQuery, deleteWebhook, ...
 
     def user(self, user):
@@ -334,20 +338,22 @@ class FakeTelegram:
             self.updates.append({"update_id": update_id, "message": message})
 
     def press(self, user, label, message_id=None):
-        """Press a button the bot offered: on the given message, or the latest one."""
+        """Press a button the bot offers, once it does: on the given message,
+        or the latest one."""
+        return wait_for(lambda: self.try_press(user, label, message_id),
+                        f"a {label!r} button; the bot sent {self.texts(user)}")
+
+    def try_press(self, user, label, message_id):
         with self.lock:
             candidates = [message_id] if message_id else sorted(self.messages, reverse=True)
-            for candidate in candidates:
-                message = self.messages[candidate]
-                for button in (b for row in message["offered"] for b in row):
-                    if message["chat"] == user and button["text"] == label:
-                        data = button["callback_data"]
-                        break
-                else:
-                    continue
-                break
-            else:
-                raise AssertionError(f"no button {label!r} for {user}")
+            # The buttons a message shows now; then ones it showed before an edit.
+            found = [(candidate, button["callback_data"])
+                     for shown in ("buttons", "offered") for candidate in candidates
+                     for row in self.messages[candidate][shown] for button in row
+                     if self.messages[candidate]["chat"] == user and button["text"] == label]
+            if not found:
+                return None
+            candidate, data = found[0]
         update_id = self.take_id()
         with self.lock:
             self.updates.append({"update_id": update_id, "callback_query": {
@@ -368,6 +374,13 @@ class FakeTelegram:
                 return next((i for i, m in self.messages.items()
                              if m["chat"] == user and m["text"].startswith(start)), None)
         return wait_for(found, f"a message starting {start!r}; the bot sent {self.texts(user)}")
+
+    def wait_for_message_with_button(self, user, label):
+        def found():
+            with self.lock:
+                return next((i for i, m in sorted(self.messages.items(), reverse=True) if m["chat"] == user
+                             and any(b["text"] == label for row in m["buttons"] for b in row)), None)
+        return wait_for(found, f"a message with a {label!r} button; the bot sent {self.texts(user)}")
 
     def close(self):
         self.server.shutdown()

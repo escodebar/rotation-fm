@@ -237,3 +237,59 @@ def test_the_log_shows_that_telegram_is_unreachable():
 def test_the_log_never_shows_the_token():
     assert not shown(record("telegram.ext.ExtBot", logging.DEBUG,
                             "Set Bot API URL: https://api.telegram.org/bot123:secret"))
+
+
+# --- The player -----------------------------------------------------------------
+
+from oldaq.music.telegram_bot import artist_view, artists_view, player_text, playlist_card  # noqa: E402
+
+
+def library(artists, albums_each=1):
+    return [{"artist": f"Artist {a:02}", "album": f"Album {n}"}
+            for a in range(artists) for n in range(albums_each)]
+
+
+def labels(buttons):
+    return [b["text"] for row in buttons for b in row]
+
+
+def test_nothing_playing():
+    assert player_text({"state": "stop", "album": None, "next": None}) == "⏹ Nothing is playing"
+
+
+def test_paused_with_a_note():
+    status = {"state": "pause", "album": {"artist": "Metronomy", "album": "Love Letters"}, "next": None}
+
+    assert player_text(status, "Up next: Metronomy - Summer 08") == (
+        "Up next: Metronomy - Summer 08\n\n⏸ Metronomy - Love Letters")
+
+
+def test_artists_come_ten_at_a_time():
+    _, first = artists_view(library(23), 0)
+    _, last = artists_view(library(23), 2)
+
+    assert labels(first) == [f"Artist {a:02}" for a in range(10)] + ["Next ▶", "◀ Back"]
+    assert labels(last) == ["Artist 20", "Artist 21", "Artist 22", "◀ Previous", "◀ Back"]
+
+
+def test_back_from_an_artist_returns_to_their_page():
+    title, buttons = artist_view(library(23, albums_each=2), 12)
+
+    assert title == "Artist 12"
+    assert labels(buttons) == ["Album 0", "Album 1", "◀ Back"]
+    assert buttons[-1][0]["callback_data"] == "artists:1"
+
+
+def test_a_long_playlist_lists_its_first_ten_albums():
+    text, buttons = playlist_card({"playlist": "Top 50", "albums": library(50)})
+
+    assert text.splitlines()[0] == "Top 50: 50 album(s)"
+    assert text.splitlines()[10:] == ["10. Artist 09 - Album 0", "... and 40 more"]
+    assert labels(buttons) == ["▶ Play", "🔀 Shuffle", "◀ Back"]
+
+
+def test_an_empty_playlist_cannot_be_played():
+    text, buttons = playlist_card({"playlist": "Top 10", "albums": []})
+
+    assert text == "Top 10: 0 album(s)"
+    assert labels(buttons) == ["◀ Back"]

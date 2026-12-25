@@ -7,6 +7,7 @@ import os
 import sys
 
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.error import BadRequest
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
@@ -21,6 +22,7 @@ from telegram.ext import (
 log = logging.getLogger(__name__)
 
 COMMANDS = [
+    ("start", "Show the player"),
     ("play", "Regenerate a playlist and play it"),
     ("shuffle", "Same, with the albums in random order"),
     ("skip", "Skip to the next album"),
@@ -32,8 +34,11 @@ HELP = """/play <playlist> regenerates a playlist and plays it.
 Without a playlist name, both show buttons to choose one.
 /skip skips to the next album.
 /queue <album> plays an album after the current one.
-/import looks for new music; I'll ask about albums I can't place."""
+/import looks for new music; I'll ask about albums I can't place.
+/start shows the player."""
 PAGE = 5  # suggestions per page
+ARTISTS_PAGE = 10
+LISTED = 10  # albums listed on a playlist's card
 ASK_EVERY = 10  # seconds between looks for albums waiting for a decision
 
 
@@ -171,6 +176,206 @@ class Asker:
             await asyncio.sleep(ASK_EVERY)
 
 
+# --- The player ----------------------------------------------------------------
+#
+# One message per chat that says what's playing. Tapping its buttons edits it
+# into other views (artists, albums, playlists) and back. While it shows the
+# player, it follows the music: `dj status --follow` says when the album changes.
+
+SYMBOL = {"play": "▶", "pause": "⏸"}
+
+
+def name(album):
+    return f"{album['artist']} - {album['album']}"
+
+
+def player_text(status, note=None):
+    if status is None or status["album"] is None:
+        lines = ["⏹ Nothing is playing"]
+    else:
+        lines = [f"{SYMBOL[status['state']]} {name(status['album'])}"]
+        if status["next"]:
+            lines.append(f"Next: {name(status['next'])}")
+    return "\n".join(([note, ""] if note else []) + lines)
+
+
+PLAYER_BUTTONS = [[
+    {"text": "⏭ Skip", "callback_data": "skip"},
+    {"text": "💿 Albums", "callback_data": "artists:0"},
+    {"text": "📋 Playlists", "callback_data": "playlists"},
+]]
+BACK_TO_PLAYER = {"text": "◀ Back", "callback_data": "player"}
+
+
+def artists_of(albums):
+    return list(dict.fromkeys(album["artist"] for album in albums))
+
+
+def artists_view(albums, page):
+    artists = artists_of(albums)
+    start = page * ARTISTS_PAGE
+    rows = [[{"text": artist, "callback_data": f"artist:{start + i}"}]
+            for i, artist in enumerate(artists[start:start + ARTISTS_PAGE])]
+    navigation = []
+    if page > 0:
+        navigation.append({"text": "◀ Previous", "callback_data": f"artists:{page - 1}"})
+    if start + ARTISTS_PAGE < len(artists):
+        navigation.append({"text": "Next ▶", "callback_data": f"artists:{page + 1}"})
+    if navigation:
+        rows.append(navigation)
+    rows.append([BACK_TO_PLAYER])
+    return ("Artists" if artists else "The library is empty."), rows
+
+
+def artist_view(albums, index):
+    artist = artists_of(albums)[index]
+    rows = [[{"text": album["album"], "callback_data": f"album:{i}"}]
+            for i, album in enumerate(albums) if album["artist"] == artist]
+    rows.append([{"text": "◀ Back", "callback_data": f"artists:{index // ARTISTS_PAGE}"}])
+    return artist, rows
+
+
+def album_view(albums, index):
+    album = albums[index]
+    artist = artists_of(albums).index(album["artist"])
+    return name(album), [[
+        {"text": "▶ Play now", "callback_data": f"now:{index}"},
+        {"text": "⏭ Play next", "callback_data": f"next:{index}"},
+        {"text": "◀ Back", "callback_data": f"artist:{artist}"},
+    ]]
+
+
+def playlist_card(shown):
+    albums = shown["albums"]
+    lines = [f"{shown['playlist']}: {len(albums)} album(s)"]
+    lines += [f"{n}. {name(album)}" for n, album in enumerate(albums[:LISTED], 1)]
+    if len(albums) > LISTED:
+        lines.append(f"... and {len(albums) - LISTED} more")
+    buttons = [{"text": "▶ Play", "callback_data": f"pplay:{shown['playlist']}"[:64]},
+               {"text": "🔀 Shuffle", "callback_data": f"pshuffle:{shown['playlist']}"[:64]}]
+    return "\n".join(lines), [(buttons if albums else []) + [{"text": "◀ Back", "callback_data": "playlists"}]]
+
+
+async def current_status():
+    try:
+        return json.loads(await dj("status", "--json"))
+    except ValueError:
+        return None
+
+
+class Players:
+    """The player message of each chat, and whether it shows the player now."""
+
+    def __init__(self):
+        self.status = None
+        # chat id -> (message id, shows the player, what dj said last)
+        self.messages = {}
+
+    async def show(self, bot, chat_id, message_id, note=None):
+        """Show the player, with what dj said about the last action until the next one."""
+        self.messages[chat_id] = (message_id, True, note)
+        if self.status is None:
+            self.status = await current_status()
+        await edit(bot, chat_id, message_id, player_text(self.status, note), PLAYER_BUTTONS)
+
+    def browsing(self, chat_id, message_id):
+        self.messages[chat_id] = (message_id, False, None)
+
+    async def follow(self, bot):
+        """Update every player showing, whenever the album changes."""
+        while True:
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    "dj", "status", "--json", "--follow",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+                async for line in process.stdout:
+                    try:
+                        self.status = json.loads(line)
+                    except ValueError:
+                        continue
+                    for chat_id, (message_id, showing, note) in list(self.messages.items()):
+                        if showing:
+                            await edit(bot, chat_id, message_id, player_text(self.status, note), PLAYER_BUTTONS)
+                await process.wait()
+            except Exception:
+                log.exception("could not follow the music")
+            log.warning("lost track of the music (is MPD running?); retrying in 10s")
+            self.status = None
+            await asyncio.sleep(10)
+
+
+async def edit(bot, chat_id, message_id, text, buttons):
+    try:
+        await bot.edit_message_text(text, chat_id=chat_id, message_id=message_id,
+                                    reply_markup=keyboard(buttons))
+    except BadRequest as error:
+        if "not modified" not in str(error):
+            log.warning("could not update a player: %s", error)
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    players = context.bot_data["players"]
+    chat_id = update.effective_chat.id
+    if chat_id in players.messages:  # only one player per chat: the newest
+        try:
+            await context.bot.delete_message(chat_id, players.messages[chat_id][0])
+        except BadRequest:
+            pass
+    message = await update.effective_message.reply_text("...")
+    await players.show(context.bot, chat_id, message.message_id)
+
+
+async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    players = context.bot_data["players"]
+    chat_id, message_id = query.message.chat.id, query.message.message_id
+    action, _, argument = query.data.partition(":")
+
+    async def browse(view):
+        players.browsing(chat_id, message_id)
+        await edit(context.bot, chat_id, message_id, *view)
+
+    if action == "player":
+        await players.show(context.bot, chat_id, message_id)
+    elif action == "skip":
+        players.status = None  # dj answers before the follower notices
+        await players.show(context.bot, chat_id, message_id, await dj("skip"))
+    elif action == "playlists":
+        buttons = await playlist_buttons("card")
+        await browse(("Which playlist?" if buttons else "No playlists found.", buttons + [[BACK_TO_PLAYER]]))
+    elif action == "card":
+        output = await dj("show", argument, "--json")
+        try:
+            await browse(playlist_card(json.loads(output.splitlines()[-1])))
+        except (ValueError, IndexError):
+            await browse((output, [[BACK_TO_PLAYER]]))
+    elif action in ("pplay", "pshuffle"):
+        players.status = None
+        note = await dj("play", argument, *(["--shuffle"] if action == "pshuffle" else []))
+        await players.show(context.bot, chat_id, message_id, note)
+    elif action == "artists":
+        if argument == "0" or "albums" not in context.chat_data:
+            context.chat_data["albums"] = [json.loads(line) for line in (await dj("albums", "--json")).splitlines()
+                                           if line.startswith("{")]
+        await browse(artists_view(context.chat_data["albums"], int(argument)))
+    elif action in ("artist", "album", "now", "next"):
+        albums = context.chat_data.get("albums")
+        if not albums:  # the bot restarted since this message was sent
+            await players.show(context.bot, chat_id, message_id)
+            return
+        index = int(argument)
+        if action == "artist":
+            await browse(artist_view(albums, index))
+        elif action == "album":
+            await browse(album_view(albums, index))
+        else:
+            album = albums[index]
+            players.status = None
+            note = await dj("queue", album["album"], "--artist", album["artist"], *(["--now"] if action == "now" else []))
+            await players.show(context.bot, chat_id, message_id, note)
+
+
 # --- Handlers ------------------------------------------------------------------
 
 
@@ -279,19 +484,30 @@ def read_allowed_users():
 def build(token, allowed, api_url="https://api.telegram.org"):
     asker = Asker(sorted(allowed))
 
+    players = Players()
+
+    background = []
+
     async def post_init(application):
         await application.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
-        application.create_task(asker.keep_checking(application.bot))
+        background.append(asyncio.create_task(asker.keep_checking(application.bot)))
+        background.append(asyncio.create_task(players.follow(application.bot)))
         log.info("waiting for messages")
+
+    async def post_stop(application):
+        for task in background:
+            task.cancel()
 
     application = (
         Application.builder()
         .token(token)
         .base_url(f"{api_url.rstrip('/')}/bot")
         .post_init(post_init)
+        .post_stop(post_stop)
         .build()
     )
     application.bot_data["asker"] = asker
+    application.bot_data["players"] = players
     application.add_handler(TypeHandler(Update, only_for(allowed)), group=-1)
     application.add_handlers([
         CommandHandler("play", play(shuffle=False)),
@@ -299,9 +515,11 @@ def build(token, allowed, api_url="https://api.telegram.org"):
         CommandHandler("skip", skip),
         CommandHandler("queue", queue),
         CommandHandler("import", import_music),
+        CommandHandler("start", start),
         CallbackQueryHandler(import_button, pattern=r"^imp:"),
         CallbackQueryHandler(playlist_button, pattern=r"^(play|shuffle):"),
-        MessageHandler(filters.TEXT, help_text),  # anything else, /start included
+        CallbackQueryHandler(player_button),
+        MessageHandler(filters.TEXT, help_text),  # anything else
     ])
     application.add_error_handler(log_errors)
     return application

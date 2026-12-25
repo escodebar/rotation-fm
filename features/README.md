@@ -15,8 +15,9 @@ listening history.
 | [queue](queue.feature)                     | playing an album next          |
 | [skip](skip.feature)                       | moving on to the next album    |
 | [telegram](telegram.feature)               | the bot, and who it answers    |
+| [player](player.feature)                   | the player in Telegram         |
 
-Run them in the dev shell (about a minute and a half):
+Run them in the dev shell (about two minutes):
 
 ```bash
 pytest features

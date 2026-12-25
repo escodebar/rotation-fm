@@ -105,6 +105,7 @@ def stop(system, track):
     system.settle()
 
 
+@given(parsers.parse('I queue "{album}"'))
 @when(parsers.parse('I queue "{album}"'))
 def queue(system, album):
     system.run("dj", "queue", album)
@@ -124,6 +125,20 @@ def skip(system):
 @when(parsers.re(r'I play "(?P<playlist>[^"]+)"(?P<shuffled> shuffled)?$'))
 def play(system, playlist, shuffled):
     system.run("dj", "play", playlist, *(["--shuffle"] if shuffled else []))
+
+
+@when("I open the player")
+def open_player(system):
+    system.telegram.message(ME, "/start")
+    system.player = system.telegram.wait_for_message_with_button(ME, "💿 Albums")
+
+
+@then(parsers.parse('the player says "{text}"'))
+def player_says(system, text):
+    from system import wait_for
+    text = text.replace("\\n", "\n")
+    message = system.telegram.messages[system.player]
+    wait_for(lambda: message["text"] == text, f"the player to say {text!r}; it says {message['text']!r}")
 
 
 @when(parsers.parse('I send "{text}" to the bot'))
@@ -171,7 +186,9 @@ def nothing_playing(system):
 
 @then(parsers.re(r"the queue holds (?P<albums>.+)$"))
 def queue_holds(system, albums):
-    assert system.queued_albums() == titles(albums)
+    from system import wait_for
+    wait_for(lambda: system.queued_albums() == titles(albums),
+             f"the queue to hold {titles(albums)}; it holds {system.queued_albums()}")
 
 
 @then("each album in the queue has its tracks together and in order")

@@ -1,0 +1,71 @@
+Feature: The player in Telegram
+  One message that says what's playing, follows the music, and lets me
+  choose what plays next.
+
+  Background:
+    Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
+    And the Telegram bot runs for me
+
+  Scenario: The player says what's playing and what comes next
+    Given I queue "Love Letters"
+    And I queue "Summer 08"
+    When I open the player
+    Then the player says "▶ Metronomy - Love Letters\nNext: Metronomy - Summer 08"
+
+  Scenario: The player follows the music
+    When I open the player
+    Then the player says "⏹ Nothing is playing"
+    When I queue "Love Letters"
+    Then the player says "▶ Metronomy - Love Letters"
+    When I let it play to the end
+    Then the player says "⏹ Nothing is playing"
+
+  Scenario: Playing an album right away
+    Given I queue "Love Letters"
+    And I queue "Summer 08"
+    When I open the player
+    And I press "💿 Albums"
+    And I press "Metronomy"
+    And I press "The English Riviera"
+    And I press "▶ Play now"
+    Then track 1 of "The English Riviera" is playing
+    And the player says "Playing Metronomy - The English Riviera\n\n▶ Metronomy - The English Riviera\nNext: Metronomy - Summer 08"
+
+  Scenario: Playing an album next
+    Given I queue "Love Letters"
+    When I open the player
+    And I press "💿 Albums"
+    And I press "Metronomy"
+    And I press "Summer 08"
+    And I press "⏭ Play next"
+    Then "Love Letters" is playing
+    And the queue holds "Love Letters", then "Summer 08"
+
+  Scenario: A playlist shows its albums before it plays
+    Given I heard "Love Letters" from start to end 2 times, 10 days ago
+    And I heard "Summer 08" from start to end 1 time, 10 days ago
+    And the playlists are up to date
+    When I open the player
+    And I press "📋 Playlists"
+    And I press "Top 10"
+    Then the player says "Top 10: 2 album(s)\n1. Metronomy - Love Letters\n2. Metronomy - Summer 08"
+    When I press "▶ Play"
+    Then "Love Letters" is playing
+    And the queue holds "Love Letters", then "Summer 08"
+
+  Scenario: Skipping from the player
+    Given I queue "Love Letters"
+    And I queue "Summer 08"
+    When I open the player
+    And I press "⏭ Skip"
+    Then track 1 of "Summer 08" is playing
+    And the player says "Playing Metronomy - Summer 08\n\n▶ Metronomy - Summer 08"
+
+  Scenario: Back leads to the player
+    Given I queue "Love Letters"
+    When I open the player
+    And I press "💿 Albums"
+    And I press "Metronomy"
+    And I press "◀ Back"
+    And I press "◀ Back"
+    Then the player says "▶ Metronomy - Love Letters"

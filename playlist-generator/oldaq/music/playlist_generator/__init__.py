@@ -162,7 +162,11 @@ def main(argv=None):
         help="shuffle the order of the albums (tracks stay in album order)",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="list the albums")
+    parser.add_argument("--list", action="store_true", help="only print the playlists' names")
     args = parser.parse_args(argv)
+    if args.list:
+        print("\n".join(PLAYLISTS))
+        return 0
 
     names = list(PLAYLISTS)
     if args.name:

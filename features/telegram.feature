@@ -3,16 +3,15 @@ Feature: Controlling the music from Telegram
 
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
-    And the Telegram bot runs for me
+    And the Telegram bot runs for me and my friend
 
   Scenario: Queuing an album from the phone
     When I send "/queue Love Letters" to the bot
     Then the bot answers "Playing Metronomy - Love Letters"
     And "Love Letters" is playing
 
-  Scenario: Choosing a playlist with a button
+  Scenario: Choosing a playlist with a button, also one never played
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
-    And the playlists are up to date
     When I send "/play" to the bot
     Then the bot asks "Which playlist?"
     When I press "Top 10"
@@ -39,6 +38,18 @@ Feature: Controlling the music from Telegram
     Then the question turns into "Imported Suede - Night Thoughts"
     When I send "/queue Night Thoughts" to the bot
     Then "Night Thoughts" is playing
+
+  Scenario: Only who imports is asked about the albums
+    Given "Night Thoughts" by Suede is in the incoming folder
+    When I send "/import" to the bot
+    Then the bot asks "I can't place this one: Night Thoughts"
+    And my friend hears nothing from the bot
+
+  Scenario: An import from the terminal asks everyone
+    Given "Night Thoughts" by Suede is in the incoming folder
+    When I import from the terminal
+    Then the bot asks "I can't place this one: Night Thoughts"
+    And the bot asks my friend "I can't place this one: Night Thoughts"
 
   Scenario: A question already answered says so
     Given "Night Thoughts" by Suede is in the incoming folder

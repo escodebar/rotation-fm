@@ -4,7 +4,7 @@ Feature: The player in Telegram
 
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
-    And the Telegram bot runs for me
+    And the Telegram bot runs for me and my friend
 
   Scenario: The player says what's playing and what comes next
     Given I queue "Love Letters"
@@ -44,7 +44,6 @@ Feature: The player in Telegram
   Scenario: A playlist shows its albums before it plays
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
     And I heard "Summer 08" from start to end 1 time, 10 days ago
-    And the playlists are up to date
     When I open the player
     And I press "📋 Playlists"
     And I press "Top 10"

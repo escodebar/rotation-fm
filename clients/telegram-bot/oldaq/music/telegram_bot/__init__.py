@@ -152,17 +152,18 @@ def import_summary(output):
 
 
 class Asker:
-    """Asks the allowed users about albums the import couldn't place, also
-    when the import was started from the terminal."""
+    """Asks about albums the import couldn't place: whoever started the
+    import, or everyone allowed when it was started from the terminal."""
 
     def __init__(self, users):
         self.users, self.asked = users, set()
+        self.importing = 0  # imports started from Telegram, running now
 
-    async def check(self, bot):
+    async def check(self, bot, only=None):
         pending = await pending_albums()
         for pending_id, entry in pending.items():
             if pending_id not in self.asked:
-                for user in self.users:  # a private chat's id is the user's id
+                for user in [only] if only else self.users:  # a private chat's id is the user's id
                     await bot.send_message(user, question(entry), reply_markup=keyboard(question_buttons(entry)))
                 self.asked.add(pending_id)
         self.asked &= set(pending)  # forget the ones decided elsewhere
@@ -170,7 +171,8 @@ class Asker:
     async def keep_checking(self, bot):
         while True:
             try:
-                await self.check(bot)
+                if not self.importing:  # its albums are for whoever started it
+                    await self.check(bot)
             except Exception:
                 log.exception("could not check pending albums")
             await asyncio.sleep(ASK_EVERY)
@@ -425,9 +427,14 @@ async def queue(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    asker = context.bot_data["asker"]
     await reply(update, "Let's see what you brought ...")
-    await reply(update, import_summary(await dj("import", "--json")))
-    await context.bot_data["asker"].check(context.bot)
+    asker.importing += 1
+    try:
+        await reply(update, import_summary(await dj("import", "--json")))
+        await asker.check(context.bot, only=update.effective_user.id)
+    finally:
+        asker.importing -= 1
 
 
 async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE):

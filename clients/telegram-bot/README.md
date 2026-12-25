@@ -62,8 +62,10 @@ The bot replies with what dj printed.
 
 ## Albums it can't place
 
-When an import skips albums (no confident match), the bot asks about each one,
-also when the import was started from the terminal. The question lists beets'
+When an import skips albums (no confident match), the bot asks about each one.
+It asks only whoever sent `/import`; nobody else is bothered with it. When the
+import was started from the terminal, it can't tell who that was, so it asks
+everyone allowed. The question lists beets'
 suggestions as buttons (five at a time, with "More suggestions"), plus "Import
 as tagged" and "Skip". Tapping a suggestion imports the album as exactly that
 release.

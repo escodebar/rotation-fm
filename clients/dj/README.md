@@ -12,7 +12,7 @@ dj queue <album-name> --now # play this album right away instead
 dj status                   # what's playing, and what comes next
 dj albums                   # every album in the library
 dj show <playlist-name>     # regenerate the playlist and list its albums
-dj playlists                # list the playlists MPD knows
+dj playlists                # list the smart playlists
 dj import                   # look for new music in the incoming folders
 dj pending                  # albums waiting for a decision
 dj resolve <id> --release <release-id> | --as-is | --skip
@@ -51,6 +51,8 @@ dj resolve <id> --release <release-id> | --as-is | --skip
   state changes (not on every track).
 - `albums` lists every album MPD knows, one `artist - album` per line, sorted
   by artist, then album.
+- `playlists` lists every smart playlist the generator makes, also those
+  never generated yet.
 - `show` regenerates the playlist like `play` does, and lists its albums
   without playing them.
 - `status`, `albums` and `show` print JSON with `--json`, one object per line

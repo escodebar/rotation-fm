@@ -8,7 +8,7 @@ from pytest_bdd import given, parsers, then, when
 
 from system import FakeTelegram, System
 
-ME, STRANGER = 111, 999
+ME, FRIEND, STRANGER = 111, 222, 999
 
 
 def into_track(system, track):
@@ -56,13 +56,13 @@ def in_incoming(system, album, artist):
     system.add_album(artist, album, into=system.incoming)
 
 
-@given("the Telegram bot runs for me")
+@given("the Telegram bot runs for me and my friend")
 def telegram_bot(system):
     system.telegram = FakeTelegram()
     system.spawn("telegram-bot", "telegram-bot", env={
         **system.env,
         "TELEGRAM_BOT_TOKEN": "123:test",
-        "TELEGRAM_ALLOWED_USERS": str(ME),
+        "TELEGRAM_ALLOWED_USERS": f"{ME},{FRIEND}",
         "TELEGRAM_API_URL": system.telegram.url,
     })
 
@@ -226,6 +226,22 @@ def press(system, label):
 @then(parsers.parse('the bot answers "{text}"'))
 def bot_answers(system, text):
     system.telegram.wait_for_reply(ME, text.replace("\\n", "\n"))
+
+
+@when("I import from the terminal")
+def import_from_terminal(system):
+    system.run("dj", "import")
+
+
+@then(parsers.parse('the bot asks my friend "{text}"'))
+def bot_asks_friend(system, text):
+    system.telegram.wait_for_message_starting(FRIEND, text)
+
+
+@then("my friend hears nothing from the bot")
+def friend_hears_nothing(system):
+    time.sleep(2)  # the bot looks for albums to ask about every 10 seconds; it already did
+    assert system.telegram.texts(FRIEND) == []
 
 
 @then(parsers.parse('the bot asks "{text}"'))

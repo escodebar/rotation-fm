@@ -38,6 +38,7 @@ Top 250
 smart-playlists            # all playlists
 smart-playlists top-10 -v       # one playlist, listing its albums
 smart-playlists --shuffle  # albums in random order
+smart-playlists --list     # the names of the playlists, one per line
 ```
 
 Without `--shuffle`, albums are in the playlist's own order: most played

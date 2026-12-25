@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from oldaq.music import playlist_generator as generator
 from oldaq.music.playlist_generator import MONTH, PLAYLISTS, Album, find, most_played, write_m3u
 
 NOW = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
@@ -83,3 +84,13 @@ def test_writing_again_replaces_the_playlist(tmp_path):
 
     assert (tmp_path / "Top 10.m3u").read_text().splitlines()[1:] == ["/m/New/1.flac", "/m/New/2.flac"]
     assert [p.name for p in tmp_path.iterdir()] == ["Top 10.m3u"]
+
+
+def test_list_prints_the_names_without_generating(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("PLAYLISTS_DIR", str(tmp_path))
+    monkeypatch.setenv("LISTENING_HISTORY_URL", "http://127.0.0.1:9")  # never asked
+
+    assert generator.main(["--list"]) == 0
+
+    assert capsys.readouterr().out.splitlines() == list(generator.PLAYLISTS)
+    assert list(tmp_path.iterdir()) == []

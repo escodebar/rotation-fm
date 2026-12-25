@@ -161,9 +161,11 @@ def print_status(client, as_json=False, follow=False):
         client.idle("player", "playlist")
 
 
-def playlists(client):
-    for name in sorted(p["playlist"] for p in client.listplaylists()):
-        print(name)
+def playlists():
+    """The smart playlists, also those never generated (MPD doesn't know them yet)."""
+    result = subprocess.run(["smart-playlists", "--list"])
+    if result.returncode != 0:
+        sys.exit(result.returncode)
 
 
 def skip(client):
@@ -256,11 +258,12 @@ def main(argv=None):
                   else ["--as-is"] if args.as_is else ["--skip"])
         return library("resolve", args.id, *choice)
 
+    if args.command == "playlists":
+        return playlists()
+
     client = connect()
     if args.command == "play":
         play(client, args.playlist, args.shuffle)
-    elif args.command == "playlists":
-        playlists(client)
     elif args.command == "show":
         show(client, args.playlist, args.json)
     elif args.command == "albums":

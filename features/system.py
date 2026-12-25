@@ -138,6 +138,17 @@ audio_output {{
 
     # --- The library ------------------------------------------------------------
 
+    def damage(self, folder, track):
+        """Overwrite the end of a track with noise, where its last audio is:
+        it no longer plays to the end, but beets still reads its tags."""
+        path = folder / f"{track:02} Track {track}.flac"
+        data = bytearray(path.read_bytes())
+        data[-48:-16] = os.urandom(32)
+        path.write_bytes(bytes(data))
+
+    def folder_of(self, album):
+        return self.music / Path(self.albums[album][0]).parent
+
     def give_cover(self, album, image):
         """Put a cover image in the album's folder, where MPD looks for one."""
         folder = self.music / Path(self.albums[album][0]).parent

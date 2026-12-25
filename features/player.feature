@@ -100,3 +100,24 @@ Feature: The player in Telegram
     When I press "💿 Albums"
     Then the player says "Artists"
     And the player shows the cover of "Love Letters"
+
+  Scenario: Checking an album that doesn't play to the end removes it
+    Given track 2 of "Summer 08" is damaged
+    When I open the player
+    And I press "💿 Albums"
+    And I press "Metronomy"
+    And I press "Summer 08"
+    And I press "🩺 Check"
+    Then the player says "Removed Metronomy - Summer 08: 02 Track 2.flac: doesn't play to the end\n\n⏹ Nothing is playing"
+    When I press "💿 Albums"
+    And I press "Metronomy"
+    Then the bot offers "Love Letters" and "The English Riviera", not "Summer 08"
+
+  @monthly
+  Scenario: Checking a sound album says so
+    When I open the player
+    And I press "💿 Albums"
+    And I press "Metronomy"
+    And I press "Love Letters"
+    And I press "🩺 Check"
+    Then the player says "Metronomy - Love Letters: every track plays to the end.\n\n⏹ Nothing is playing"

@@ -21,7 +21,8 @@ in
       (command "telegram-bot" "oldaq.music.telegram_bot")
       pkgs.mpc
       pkgs.mpd
-      pkgs.flac # the tests make tiny albums with it
+      pkgs.flac # the tests make tiny albums with it; the librarian checks FLAC files
+      pkgs.ffmpeg-headless # the librarian checks other formats
     ];
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)

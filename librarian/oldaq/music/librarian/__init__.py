@@ -1,7 +1,9 @@
-"""Music Library: import new music from the incoming folders into beets.
+"""Librarian: keeps the music library: imports new music, removes broken albums.
 
 Albums beets matches confidently are imported. The others are skipped and kept
 as *pending*, with beets' suggestions, until someone decides what to do.
+Every album imported is checked: one with a track that doesn't play to the end,
+or a track missing, is removed and its files deleted.
 
 Everything that changes the library runs the beets command line, so the
 user's beets configuration and plugins (e.g. mpdupdate) apply as usual. The
@@ -14,6 +16,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -126,6 +129,7 @@ def beet_import(*args, accept_any_match=False):
 def open_library():
     from beets import config, ui
 
+    config.clear()  # beets keeps its configuration for the whole process
     config.read()
     _, library = ui._setup()  # loads the configured plugins, opens the library
     return library
@@ -183,6 +187,81 @@ def suggestions_for(library, folders):
     return found
 
 
+# --- Checking -------------------------------------------------------------------
+
+
+def plays_through(path):
+    """None if the file decodes from start to end, else why not."""
+    if not path.exists():
+        return "the file is missing"
+    if path.suffix.lower() == ".flac":  # also verifies the checksum FLAC files carry
+        command = ["flac", "--test", "--silent", str(path)]
+    else:
+        command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-f", "null", "-"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0 or (command[0] == "ffmpeg" and result.stderr.strip()):
+        return "doesn't play to the end"  # the decoders' details mean nothing to a listener
+    return None
+
+
+def problems(album):
+    """What makes an album useless for counting plays: tracks that don't play
+    to the end, or missing ones."""
+    items = sorted(album.items(), key=lambda i: (i.disc, i.track))
+    found = []
+    for item in items:
+        path = Path(os.fsdecode(item.path))
+        if why := plays_through(path):
+            found.append(f"{path.name}: {why}")
+    # beets numbers tracks across the whole album, so the track total counts
+    # every disc. Without one in the tags, the album isn't judged incomplete.
+    total = max((item.tracktotal or 0 for item in items), default=0)
+    if total > len(items):
+        found.append(f"{total - len(items)} of {total} tracks missing")
+    return found
+
+
+def name_of(album):
+    return f"{album.albumartist} - {album.album}"
+
+
+def check(library, albums):
+    """Check albums; remove the broken ones and delete their files. Returns
+    [{"album", "problems"}] for those removed."""
+    removed = []
+    for album in albums:
+        found = problems(album)
+        if found:
+            subprocess.run(["beet", "remove", "--delete", "--force", "--album", f"id:{album.id}"],
+                           capture_output=True, text=True, check=True)
+            removed.append({"album": name_of(album), "problems": found})
+    return removed
+
+
+def simple(name):
+    return re.sub(r"[^a-z0-9]+", "", name.lower())
+
+
+def find_albums(library, title=None, artist=None):
+    """All albums, or the one a title (or part of it) names."""
+    albums = list(library.albums())
+    if title is None:
+        return albums
+    if artist:
+        albums = [a for a in albums if simple(a.albumartist) == simple(artist)]
+    exact = [a for a in albums if simple(a.album) == simple(title)]
+    found = exact or [a for a in albums if simple(title) in simple(a.album)]
+    if not found:
+        raise LookupError(f"no album matches {title!r}")
+    if len(found) > 1:
+        raise LookupError(f"{title!r} matches several albums:\n  " + "\n  ".join(sorted(map(name_of, found))))
+    return found
+
+
+def removed_text(removed):
+    return [f"Removed {entry['album']}: " + "; ".join(entry["problems"]) for entry in removed]
+
+
 # --- Commands -------------------------------------------------------------------
 
 
@@ -210,7 +289,10 @@ def import_new():
                     duplicates.append(paths.split("; ")[0])
 
     library = open_library()
-    imported = album_names(library, album_ids(library) - before)
+    new_ids = album_ids(library) - before
+    removed = check(library, [a for a in library.albums() if a.id in new_ids])
+    library = open_library()
+    imported = album_names(library, album_ids(library) & new_ids)
     pending = load_pending()
     new = []
     if skipped:
@@ -220,7 +302,7 @@ def import_new():
                 new.append(entry)
             pending[entry.id] = entry
         save_pending(pending)
-    return imported, new, duplicates, errors
+    return imported, new, duplicates, errors, removed
 
 
 def resolve(pending_id, release=None, as_is=False):
@@ -243,7 +325,13 @@ def resolve(pending_id, release=None, as_is=False):
                                  accept_any_match=True)
             duplicate = any(line.startswith("duplicate") for line in log.read().splitlines())
         library = open_library()
-        imported = album_names(library, album_ids(library) - before)
+        new_ids = album_ids(library) - before
+        removed = check(library, [a for a in library.albums() if a.id in new_ids])
+        imported = album_names(library, new_ids)
+        if removed:
+            del pending[pending_id]
+            save_pending(pending)
+            return False, "\n".join(removed_text(removed))
         if not imported and duplicate:
             del pending[pending_id]
             save_pending(pending)
@@ -267,6 +355,10 @@ def main(argv=None):
                        ("pending", "list albums waiting for a decision")):
         sub = commands.add_parser(name, help=text)
         sub.add_argument("--json", action="store_true", help="machine-readable output")
+    sub = commands.add_parser("check", help="remove albums with a track that doesn't play or is missing")
+    sub.add_argument("album", nargs="?", help="album title (or part of it); default: every album")
+    sub.add_argument("--artist", help="only this artist's albums")
+    sub.add_argument("--json", action="store_true", help="machine-readable output")
     sub = commands.add_parser("resolve", help="decide about a pending album")
     sub.add_argument("id")
     choice = sub.add_mutually_exclusive_group(required=True)
@@ -275,11 +367,27 @@ def main(argv=None):
     choice.add_argument("--skip", action="store_true", help="leave it, forget the question")
     args = parser.parse_args(argv)
 
+    if args.command == "check":
+        library = open_library()
+        try:
+            albums = find_albums(library, args.album, args.artist)
+        except LookupError as error:
+            print(f"librarian: {error}", file=sys.stderr)
+            return 1
+        removed = check(library, albums)
+        if args.json:
+            print(json.dumps({"checked": len(albums), "removed": removed}))
+        elif removed:
+            print("\n".join(removed_text(removed)))
+        else:
+            print(f"Checked {len(albums)} album(s): every track plays to the end.")
+        return 0
+
     if args.command == "import":
-        imported, new, duplicates, errors = import_new()
+        imported, new, duplicates, errors, removed = import_new()
         if args.json:
             print(json.dumps({"imported": imported, "pending": [asdict(p) for p in new],
-                              "duplicates": duplicates, "errors": errors}))
+                              "duplicates": duplicates, "errors": errors, "removed": removed}))
         else:
             print(f"Imported {len(imported)} album(s)" + (":" if imported else "."))
             for name in imported:
@@ -292,6 +400,8 @@ def main(argv=None):
                 print(f"{len(duplicates)} already in the library (left in the incoming folder):")
                 for path in duplicates:
                     print(f"  {path}")
+            for line in removed_text(removed):
+                print(line)
             for error in errors:
                 print(f"error: {error}", file=sys.stderr)
         return 1 if errors else 0

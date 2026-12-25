@@ -159,6 +159,8 @@ def import_summary(output):
         lines.append(f"{len(report['pending'])} I can't place; questions follow.")
     for path in report.get("duplicates", []):
         lines.append(f"Already in the library: {path.rstrip('/').rsplit('/', 1)[-1]}")
+    for entry in report.get("removed", []):
+        lines.append(f"Removed {entry['album']}: " + "; ".join(entry["problems"]))
     lines += [f"Problem: {error}" for error in report["errors"]]
     return "\n".join(lines)
 
@@ -252,11 +254,23 @@ def artist_view(albums, index):
 def album_view(albums, index):
     album = albums[index]
     artist = artists_of(albums).index(album["artist"])
-    return name(album), [[
-        {"text": "▶ Play now", "callback_data": f"now:{index}"},
-        {"text": "⏭ Play next", "callback_data": f"next:{index}"},
-        {"text": "◀ Back", "callback_data": f"artist:{artist}"},
-    ]]
+    return name(album), [
+        [{"text": "▶ Play now", "callback_data": f"now:{index}"},
+         {"text": "⏭ Play next", "callback_data": f"next:{index}"}],
+        [{"text": "🩺 Check", "callback_data": f"check:{index}"},
+         {"text": "◀ Back", "callback_data": f"artist:{artist}"}],
+    ]
+
+
+def check_result(album, output):
+    """What the player says after `librarian check --json` for one album."""
+    try:
+        report = json.loads(output.splitlines()[-1])
+    except (ValueError, IndexError):
+        return output or f"Could not check {name(album)}."
+    if not report["removed"]:
+        return f"{name(album)}: every track plays to the end."
+    return "\n".join(f"Removed {entry['album']}: " + "; ".join(entry["problems"]) for entry in report["removed"])
 
 
 def playlist_card(shown):
@@ -445,7 +459,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.chat_data["albums"] = [json.loads(line) for line in (await dj("albums", "--json")).splitlines()
                                            if line.startswith("{")]
         await browse(artists_view(context.chat_data["albums"], int(argument)))
-    elif action in ("artist", "album", "now", "next"):
+    elif action in ("artist", "album", "now", "next", "check"):
         albums = context.chat_data.get("albums")
         if not albums:  # the bot restarted since this message was sent
             await players.show(context.bot, chat_id, message_id)
@@ -455,6 +469,13 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await browse(artist_view(albums, index))
         elif action == "album":
             await browse(album_view(albums, index))
+        elif action == "check":
+            album = albums[index]
+            await edit(context.bot, chat_id, message_id, f"Checking {name(album)} ...", [])
+            output = await librarian("check", album["album"], "--artist", album["artist"], "--json")
+            context.chat_data.pop("albums", None)  # it may be gone from the library now
+            players.status = None
+            await players.show(context.bot, chat_id, message_id, check_result(album, output))
         else:
             album = albums[index]
             players.status = None

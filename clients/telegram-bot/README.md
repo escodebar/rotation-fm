@@ -35,10 +35,13 @@ ones, so the chat stays clean; the cover stays while you browse. "◀ Back" lead
 
   ```
   Metronomy - Love Letters
-  [ ▶ Play now ]  [ ⏭ Play next ]  [ ◀ Back ]
+  [ ▶ Play now ]  [ ⏭ Play next ]
+  [ 🩺 Check ]  [ ◀ Back ]
   ```
 
-  "Play now" is `dj queue --now`, "Play next" is `dj queue`.
+  "Play now" is `dj queue --now`, "Play next" is `dj queue`. "🩺 Check" is
+  `librarian check`: for when something didn't play right. An album that
+  doesn't play to the end is removed from the library, and the player says why.
 - **📋 Playlists:** a button per playlist. Tapping one regenerates it (`dj
   show`) and lists its albums, the first ten of a long one:
 
@@ -75,6 +78,10 @@ everyone allowed. The question lists beets'
 suggestions as buttons (five at a time, with "More suggestions"), plus "Import
 as tagged" and "Skip". Tapping a suggestion imports the album as exactly that
 release.
+
+The librarian checks every album it imports; the import report, or the
+answered question, says which ones it removed because a track doesn't play to
+the end or is missing.
 
 ## Setup
 

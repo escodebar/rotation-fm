@@ -201,13 +201,16 @@ def test_a_question_already_answered_says_so(monkeypatch):
 
 def test_the_import_report_is_short():
     report = {"imported": ["Metronomy - Love Letters"], "pending": [entry()],
-              "duplicates": ["/home/incoming/Metronomy/Summer 08"], "errors": ["disk full"]}
+              "duplicates": ["/home/incoming/Metronomy/Summer 08"], "errors": ["disk full"],
+              "removed": [{"album": "OutKast - Speakerboxxx/The Love Below",
+                           "problems": ["07 Roses.flac: doesn't play to the end", "1 of 39 tracks missing"]}]}
 
     assert import_summary("some log line\n" + json.dumps(report)) == (
         "Imported 1 album(s):\n"
         "  Metronomy - Love Letters\n"
         "1 I can't place; questions follow.\n"
         "Already in the library: Summer 08\n"
+        "Removed OutKast - Speakerboxxx/The Love Below: 07 Roses.flac: doesn't play to the end; 1 of 39 tracks missing\n"
         "Problem: disk full"
     )
 
@@ -328,3 +331,28 @@ def test_a_cover_is_uploaded_once(monkeypatch):
     players.remember("Metronomy - Love Letters", SimpleNamespace(photo=[SimpleNamespace(file_id="AgAD1")]))
     assert run(players.picture()) == ("Metronomy - Love Letters", "AgAD1")
     assert len(asked) == 1
+
+
+from oldaq.music.telegram_bot import album_view, check_result  # noqa: E402
+
+
+def test_an_album_card_offers_to_check_it():
+    _, buttons = album_view(library(3), 1)
+
+    assert labels(buttons) == ["▶ Play now", "⏭ Play next", "🩺 Check", "◀ Back"]
+
+
+def test_checking_a_sound_album_says_so():
+    album = {"artist": "Metronomy", "album": "Love Letters"}
+
+    assert check_result(album, json.dumps({"checked": 1, "removed": []})) == (
+        "Metronomy - Love Letters: every track plays to the end.")
+
+
+def test_checking_a_broken_album_says_it_was_removed_and_why():
+    album = {"artist": "Metronomy", "album": "Love Letters"}
+    report = {"checked": 1, "removed": [{"album": "Metronomy - Love Letters",
+                                         "problems": ["02 Track 2.flac: doesn't play to the end"]}]}
+
+    assert check_result(album, json.dumps(report)) == (
+        "Removed Metronomy - Love Letters: 02 Track 2.flac: doesn't play to the end")

@@ -1,6 +1,8 @@
 {
   lib,
   python3Packages,
+  flac,
+  ffmpeg-headless,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-librarian";
@@ -9,14 +11,16 @@ python3Packages.buildPythonApplication {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [./pyproject.toml ./oldaq];
+    fileset = lib.fileset.unions [./pyproject.toml ./oldaq ./tests];
   };
 
   build-system = [python3Packages.hatchling];
   dependencies = [python3Packages.beets];
 
-  # Changes to the library go through the beets command line, of the same beets.
-  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [python3Packages.beets])];
+  # Changes to the library go through the beets command line, of the same
+  # beets; flac and ffmpeg check that tracks play to the end.
+  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [python3Packages.beets flac ffmpeg-headless])];
+  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.beets flac ffmpeg-headless];
 
   pythonImportsCheck = ["oldaq.music.librarian"];
 

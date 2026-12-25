@@ -37,6 +37,37 @@ again; they are reported and stay in the incoming folder.
 Each incoming folder is imported once: adding more albums to it later only
 imports the new ones. `beet import <folder>` still works for anything else.
 
+## Keeping the library sound
+
+A play only counts an album heard from start to end, so an album with a track
+that doesn't play, or a track missing, is no use. The librarian removes such
+albums from the library and deletes their files; a good copy can be imported
+again.
+
+```bash
+librarian check                  # every album in the library
+librarian check <album-name>     # one album (part of the title works if unambiguous)
+librarian check <album-name> --artist <name>
+```
+
+It also checks every album right after importing it (`import`, and `resolve`
+when it imports).
+
+An album is removed when one of its tracks:
+
+- **doesn't play to the end:** decoding it from start to end fails (`flac -t`
+  for FLAC files, which also verifies the checksum stored in them; ffmpeg for
+  other formats), or
+- **is missing:** its file is gone, or a disc has fewer tracks than its tags
+  say (the track total MusicBrainz gives on import). Without a track total
+  in the tags, an album isn't judged incomplete.
+
+It is removed right away, without asking, and reported: what was removed and
+why, track by track. With `--json`, `check` prints
+`{"checked": <number>, "removed": [{"album": ..., "problems": [...]}]}`;
+`import --json` adds the same `removed` list, and `resolve` says so instead of
+"Imported".
+
 ## Configuration
 
 | Environment variable     | Meaning                                                    |

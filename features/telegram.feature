@@ -43,6 +43,13 @@ Feature: Controlling the music from Telegram
     When I send "/queue Night Thoughts" to the bot
     Then "Night Thoughts" is playing
 
+  Scenario: An imported album that doesn't play to the end is removed
+    Given "Night Thoughts" by Suede is in the incoming folder, with track 2 damaged
+    When I send "/import" to the bot
+    Then the bot asks "I can't place this one: Night Thoughts"
+    When I press "Import as tagged"
+    Then the question turns into "Removed Suede - Night Thoughts: 02 Track 2.flac: doesn't play to the end"
+
   Scenario: Only who imports is asked about the albums
     Given "Night Thoughts" by Suede is in the incoming folder
     When I send "/import" to the bot

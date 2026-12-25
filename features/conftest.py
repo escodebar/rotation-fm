@@ -57,6 +57,17 @@ def in_incoming(system, album, artist):
     system.add_album(artist, album, into=system.incoming)
 
 
+@given(parsers.parse('"{album}" by {artist} is in the incoming folder, with track {track:d} damaged'))
+def in_incoming_damaged(system, album, artist, track):
+    system.add_album(artist, album, into=system.incoming)
+    system.damage(system.incoming / artist / album, track)
+
+
+@given(parsers.parse('track {track:d} of "{album}" is damaged'))
+def damaged(system, track, album):
+    system.damage(system.folder_of(album), track)
+
+
 @given("the Telegram bot runs for me and my friend")
 def telegram_bot(system):
     system.telegram = FakeTelegram()
@@ -160,6 +171,17 @@ def shows_no_cover(system):
     from system import wait_for
     wait_for(lambda: player_photo(system) is not None, "the player to show a picture")
     assert player_photo(system) not in COVERS.values()
+
+
+@then(parsers.re(r'the bot offers (?P<offered>.+), not "(?P<gone>[^"]+)"$'))
+def bot_offers(system, offered, gone):
+    from system import wait_for
+    message = system.telegram.messages[system.player]
+
+    def labels():
+        return [b["text"] for row in message["buttons"] for b in row]
+    wait_for(lambda: all(t in labels() for t in titles(offered)), f"the player to offer {titles(offered)}; it offers {labels()}")
+    assert gone not in labels()
 
 
 @then(parsers.parse('the player says "{text}"'))

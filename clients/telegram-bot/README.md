@@ -15,7 +15,12 @@ playing, and buttons to control it.
 Next: Metronomy - Summer 08
 
 [ ⏭ Skip ]  [ 💿 Albums ]  [ 📋 Playlists ]
+[ 🔉 ]      [ 40% ]       [ 🔊 ]
 ```
+
+🔉 and 🔊 turn the volume down and up by 5% (`dj volume -5`, `+5`); the
+middle button shows it. They only appear when MPD can change the volume: with
+`mixer_type "none"` in MPD's output, the volume is the amplifier's.
 
 The player updates itself when the album changes, or when the music is
 paused, resumed or stopped (not on every track). The cover comes from MPD

@@ -220,6 +220,19 @@ PLAYER_BUTTONS = [[
     {"text": "💿 Albums", "callback_data": "artists:0"},
     {"text": "📋 Playlists", "callback_data": "playlists"},
 ]]
+VOLUME_STEP = 5
+
+
+def player_buttons(status):
+    """The player's buttons; the volume's only when MPD can change it."""
+    volume = (status or {}).get("volume")
+    if volume is None:
+        return PLAYER_BUTTONS
+    return PLAYER_BUTTONS + [[
+        {"text": "🔉", "callback_data": f"volume:-{VOLUME_STEP}"},
+        {"text": f"{volume}%", "callback_data": "volume:"},
+        {"text": "🔊", "callback_data": f"volume:+{VOLUME_STEP}"},
+    ]]
 BACK_TO_PLAYER = {"text": "◀ Back", "callback_data": "player"}
 
 
@@ -341,7 +354,7 @@ class Players:
             self.status = await current_status()
         album, photo = await self.picture()
         message = await bot.send_photo(chat_id, photo, caption=player_text(self.status),
-                                       reply_markup=keyboard(PLAYER_BUTTONS))
+                                       reply_markup=keyboard(player_buttons(self.status)))
         self.remember(album, message)
         self.messages[chat_id] = {"message": message.message_id, "showing": True, "note": None, "cover": album}
 
@@ -359,11 +372,11 @@ class Players:
             album, photo = await self.picture()  # the music moved on meanwhile
             text = player_text(self.status, player["note"])
         if album == player["cover"]:
-            await edit(bot, chat_id, player["message"], text, PLAYER_BUTTONS)
+            await edit(bot, chat_id, player["message"], text, player_buttons(self.status))
             return
         try:
             message = await bot.edit_message_media(InputMediaPhoto(photo, caption=text), chat_id=chat_id,
-                                                   message_id=player["message"], reply_markup=keyboard(PLAYER_BUTTONS))
+                                                   message_id=player["message"], reply_markup=keyboard(player_buttons(self.status)))
         except BadRequest as error:
             log.warning("could not update a player: %s", error)
             return
@@ -438,6 +451,11 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if action == "player":
         await players.show(context.bot, chat_id, message_id)
+    elif action == "volume":
+        if argument:  # the middle button only shows the volume
+            await dj("volume", argument)
+            players.status = None
+            await players.show(context.bot, chat_id, message_id)
     elif action == "skip":
         players.status = None  # dj answers before the follower notices
         await players.show(context.bot, chat_id, message_id, await dj("skip"))

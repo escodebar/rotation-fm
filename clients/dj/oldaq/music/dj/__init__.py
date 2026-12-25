@@ -128,15 +128,39 @@ def albums(client, as_json=False):
         print(json.dumps(album) if as_json else f"{album['artist']} - {album['album']}")
 
 
+def volume_of(mpd_status):
+    """MPD's volume in percent, or None without a mixer (it says -1, or nothing)."""
+    volume = int(mpd_status.get("volume", "-1"))
+    return volume if volume >= 0 else None
+
+
 def status(client):
     """What's playing and what comes next, as a dict."""
-    state = client.status().get("state", "stop")
+    mpd_status = client.status()
+    state = mpd_status.get("state", "stop")
+    volume = volume_of(mpd_status)
     end = current_album_end(client, state)  # the same state: music may start meanwhile
     if end is None:
-        return {"state": "stop", "album": None, "next": None}
+        return {"state": "stop", "album": None, "next": None, "volume": volume}
     queue = client.playlistinfo()
     return {"state": state, "album": described(client.currentsong()),
-            "next": described(queue[end]) if end < len(queue) else None}
+            "next": described(queue[end]) if end < len(queue) else None, "volume": volume}
+
+
+def volume(client, change=None):
+    """Print MPD's volume; "+5" or "-5" changes it, "30" sets it."""
+    current = volume_of(client.status())
+    if current is None:
+        sys.exit('dj: MPD has no volume control (mixer_type "none"): turn the amplifier')
+    if change:
+        try:
+            amount = int(change)
+        except ValueError:
+            sys.exit(f"dj: {change!r} is not a volume: use a number, +5 or -5")
+        target = current + amount if change[0] in "+-" else amount
+        current = max(0, min(100, target))
+        client.setvol(current)
+    print(f"Volume {current}%")
 
 
 def status_text(current):
@@ -158,7 +182,7 @@ def print_status(client, as_json=False, follow=False):
             last = current
         if not follow:
             return
-        client.idle("player", "playlist")
+        client.idle("player", "playlist", "mixer")
 
 
 def cover(client):
@@ -245,6 +269,8 @@ def main(argv=None):
     status_parser = commands.add_parser("status", help="what's playing, and what comes next")
     status_parser.add_argument("--json", action="store_true")
     commands.add_parser("cover", help="write the cover of the album playing to the output")
+    volume_parser = commands.add_parser("volume", help="show or change MPD's volume")
+    volume_parser.add_argument("change", nargs="?", help="+5 or -5 to change it, 30 to set it")
     status_parser.add_argument("--follow", action="store_true", help="print again when the album changes")
     queue_parser = commands.add_parser("queue", help="play an album after the current one")
     queue_parser.add_argument("album", help="album title (or part of it)")
@@ -264,6 +290,8 @@ def main(argv=None):
         albums(client, args.json)
     elif args.command == "cover":
         cover(client)
+    elif args.command == "volume":
+        volume(client, args.change)
     elif args.command == "status":
         try:
             print_status(client, args.json, args.follow)

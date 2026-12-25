@@ -121,3 +121,13 @@ Feature: The player in Telegram
     And I press "Love Letters"
     And I press "🩺 Check"
     Then the player says "Metronomy - Love Letters: every track plays to the end.\n\n⏹ Nothing is playing"
+
+  Scenario: Turning the volume down and up
+    When I open the player
+    Then the bot offers "🔉", "100%" and "🔊", not "95%"
+    When I press "🔉"
+    And I press "🔉"
+    Then the bot offers "90%", not "100%"
+    When I press "🔊"
+    Then the bot offers "95%", not "90%"
+    And MPD's volume is 95

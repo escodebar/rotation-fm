@@ -356,3 +356,18 @@ def test_checking_a_broken_album_says_it_was_removed_and_why():
 
     assert check_result(album, json.dumps(report)) == (
         "Removed Metronomy - Love Letters: 02 Track 2.flac: doesn't play to the end")
+
+
+from oldaq.music.telegram_bot import player_buttons  # noqa: E402
+
+
+def test_the_player_shows_the_volume_between_its_buttons():
+    status = {"state": "play", "album": None, "next": None, "volume": 40}
+
+    assert labels(player_buttons(status))[3:] == ["🔉", "40%", "🔊"]
+
+
+def test_without_a_mixer_the_player_has_no_volume_buttons():
+    status = {"state": "play", "album": None, "next": None, "volume": None}
+
+    assert labels(player_buttons(status)) == ["⏭ Skip", "💿 Albums", "📋 Playlists"]

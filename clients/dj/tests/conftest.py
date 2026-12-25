@@ -89,6 +89,7 @@ zeroconf_enabled "no"
 audio_output {{
   type "null"
   name "silence"
+  mixer_type "software"
 }}
 """)
     process = subprocess.Popen(["mpd", "--no-daemon", "--stderr", str(config)],
@@ -123,6 +124,7 @@ def client(mpd_server):
     client.random(0)
     client.single(0)
     client.consume(0)
+    client.setvol(100)
     yield client
     client.stop()
     client.clear()

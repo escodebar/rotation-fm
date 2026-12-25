@@ -66,7 +66,10 @@ nobody logs into, turn it off with `services.pipewire.enable = false;`.
 MPD's volume control (its mixer) also defaults to ALSA's default device. Name
 the card's mixer (`mixer_device "hw:CARD=…"` and `mixer_control`, see
 `amixer -c <card> scontrols`), or use `mixer_type "software"`, or
-`mixer_type "none"` if you only turn the amplifier's knob.
+`mixer_type "none"` if you only turn the amplifier's knob. To change the
+volume from Telegram (`dj volume`), MPD needs one of the first two:
+`"software"` works with any card; a card's own control (`"hardware"`) only
+when the card has one.
 
 ## Run it on a box nobody logs into
 

@@ -105,6 +105,7 @@ zeroconf_enabled "no"
 audio_output {{
   type "null"
   name "silence"
+  mixer_type "software"
 }}
 """)
         self.spawn("mpd", "mpd", "--no-daemon", "--stderr", str(config))

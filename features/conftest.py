@@ -184,6 +184,11 @@ def bot_offers(system, offered, gone):
     assert gone not in labels()
 
 
+@then(parsers.parse("MPD's volume is {volume:d}"))
+def mpd_volume(system, volume):
+    assert int(system.mpd("status")["volume"]) == volume
+
+
 @then(parsers.parse('the player says "{text}"'))
 def player_says(system, text):
     from system import wait_for

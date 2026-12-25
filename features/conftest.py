@@ -218,9 +218,17 @@ def send(system, text):
     system.telegram.message(ME, text)
 
 
-@when(parsers.parse('a stranger sends "{text}" to the bot'))
+@when(parsers.re(r'(a|the) (stranger|guest) sends "(?P<text>[^"]+)" to the bot'))
 def stranger_sends(system, text):
     system.telegram.message(STRANGER, text)
+
+
+@given("a guest I let in for good")
+def guest_for_good(system):
+    system.telegram.message(STRANGER, "/start")
+    question = system.telegram.wait_for_message_starting(ME, "User 999 would like")
+    system.telegram.press(ME, "✅ For good", message_id=question)
+    system.telegram.wait_for_reply(STRANGER, "You're in. /start shows the player.")
 
 
 # --- Then -----------------------------------------------------------------------
@@ -318,7 +326,7 @@ def friend_hears_nothing(system):
 
 @then(parsers.parse('the bot asks "{text}"'))
 def bot_asks(system, text):
-    system.question = system.telegram.wait_for_message_starting(ME, text)
+    system.question = system.telegram.wait_for_message_starting(ME, text.replace("\\n", "\n"))
 
 
 @then(parsers.parse('the question turns into "{text}"'))
@@ -328,7 +336,19 @@ def question_turns_into(system, text):
              f"the question to say {text!r}; it says {system.telegram.messages[system.question]['text']!r}")
 
 
-@then(parsers.parse('the bot answers the stranger "{text}"'))
+@then(parsers.re(r'the bot answers the (stranger|guest) "(?P<text>[^"]+)"'))
 def bot_answers_stranger(system, text):
     system.telegram.wait_for_reply(STRANGER, text)
+
+
+@then(parsers.parse('the bot tells my friend "{text}"'))
+def bot_tells_friend(system, text):
+    system.telegram.wait_for_reply(FRIEND, text)
+
+
+@then("I was asked about the stranger once")
+def asked_once(system):
+    time.sleep(1)  # time for a second question, if the bot were to send one
+    asked = [t for t in system.telegram.texts(ME) if t.startswith("User 999")]
+    assert len(asked) == 1, asked
 

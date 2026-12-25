@@ -2,6 +2,7 @@
 library is the librarian's (`librarian`)."""
 
 import asyncio
+import datetime
 import json
 import logging
 import math
@@ -9,8 +10,9 @@ import os
 import struct
 import sys
 import zlib
+from pathlib import Path
 
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
+from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
 from telegram.error import BadRequest
 from telegram.ext import (
     Application,
@@ -25,21 +27,27 @@ from telegram.ext import (
 
 log = logging.getLogger(__name__)
 
-COMMANDS = [
+COMMANDS = [  # everyone's
     ("start", "Show the player"),
     ("play", "Regenerate a playlist and play it"),
     ("shuffle", "Same, with the albums in random order"),
     ("skip", "Skip to the next album"),
     ("queue", "Play an album after the current one"),
+]
+ADMIN_COMMANDS = COMMANDS + [
     ("import", "Look for new music in the incoming folders"),
+    ("guests", "Show the guests, to remove them"),
 ]
 HELP = """/play <playlist> regenerates a playlist and plays it.
 /shuffle <playlist> does the same with the albums in random order.
 Without a playlist name, both show buttons to choose one.
 /skip skips to the next album.
 /queue <album> plays an album after the current one.
-/import looks for new music; I'll ask about albums I can't place.
 /start shows the player."""
+ADMIN_HELP = HELP + """
+/import looks for new music; I'll ask about albums I can't place.
+/guests shows the guests, to remove them."""
+ONLY_ADMINS = "Only admins can do that."
 PAGE = 5  # suggestions per page
 ARTISTS_PAGE = 10
 LISTED = 10  # albums listed on a playlist's card
@@ -288,14 +296,15 @@ def artist_view(albums, index):
     return artist, rows
 
 
-def album_view(albums, index):
+def album_view(albums, index, admin=True):
+    """An album's card; checking it (which can remove it) is for admins."""
     album = albums[index]
     artist = artists_of(albums).index(album["artist"])
+    back = {"text": "◀ Back", "callback_data": f"artist:{artist}"}
     return name(album), [
         [{"text": "▶ Play now", "callback_data": f"now:{index}"},
          {"text": "⏭ Play next", "callback_data": f"next:{index}"}],
-        [{"text": "🩺 Check", "callback_data": f"check:{index}"},
-         {"text": "◀ Back", "callback_data": f"artist:{artist}"}],
+        [{"text": "🩺 Check", "callback_data": f"check:{index}"}, back] if admin else [back],
     ]
 
 
@@ -354,8 +363,9 @@ async def cover_image():
 class Players:
     """The player message of each chat: a photo (the cover) with a caption."""
 
-    def __init__(self, levels=None):
+    def __init__(self, levels=None, may_see=lambda chat_id: True):
         self.status = None
+        self.may_see = may_see  # a guest's time can run out
         self.levels = levels or volume_levels()
         # chat id -> {"message": id, "showing": the player (not browsing),
         #             "note": what dj said last, "cover": the album whose cover it shows}
@@ -432,7 +442,7 @@ class Players:
                     except ValueError:
                         continue
                     for chat_id, player in list(self.messages.items()):
-                        if player["showing"]:
+                        if player["showing"] and self.may_see(chat_id):
                             await self.draw(bot, chat_id)
                 await process.wait()
             except Exception:
@@ -510,7 +520,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if action == "artist":
             await browse(artist_view(albums, index))
         elif action == "album":
-            await browse(album_view(albums, index))
+            await browse(album_view(albums, index, admin=update.effective_user.id in context.bot_data["admins"]))
         elif action == "check":
             album = albums[index]
             await edit(context.bot, chat_id, message_id, f"Checking {name(album)} ...", [])
@@ -525,19 +535,202 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await players.show(context.bot, chat_id, message_id, note)
 
 
+# --- Guests --------------------------------------------------------------------
+#
+# Admins come from the configuration. Anyone else who writes is asked about:
+# every admin gets the question, the first answer decides.
+
+MORNING = 6  # "Tonight" lasts until this hour, local time
+
+
+def until_morning(now):
+    """When a guest let in tonight has to go: the next 6:00, local time."""
+    morning = now.replace(hour=MORNING, minute=0, second=0, microsecond=0)
+    return morning if now < morning else morning + datetime.timedelta(days=1)
+
+
+def display_name(user):
+    first = getattr(user, "first_name", None) or f"User {user.id}"
+    username = getattr(user, "username", None)
+    return f"{first} (@{username})" if username else first
+
+
+def now_here():
+    return datetime.datetime.now().astimezone()
+
+
+class Guests:
+    """The guests the admins let in, and the people they refused, kept in a
+    file; and the requests the admins haven't answered yet, in memory."""
+
+    def __init__(self, path, now=now_here):
+        self.path, self.now = Path(path), now
+        self.guests, self.refused = {}, {}  # user id -> {"name", "until": ISO time or None}; -> name
+        self.requests = {}  # user id -> {"name", "messages": [(chat id, message id)]}
+        if self.path.exists():
+            data = json.loads(self.path.read_text())
+            self.guests = {int(k): v for k, v in data.get("guests", {}).items()}
+            self.refused = {int(k): v for k, v in data.get("refused", {}).items()}
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        temporary = self.path.with_suffix(".tmp")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w") as file:
+            json.dump({"guests": self.guests, "refused": self.refused}, file, indent=2)
+        temporary.replace(self.path)
+
+    def let_in(self, user_id):
+        """Whether they're a guest now; a guest whose night is over no longer is."""
+        guest = self.guests.get(user_id)
+        if guest is None:
+            return False
+        if guest["until"] and self.now() >= datetime.datetime.fromisoformat(guest["until"]):
+            del self.guests[user_id]
+            self.save()
+            return False
+        return True
+
+    async def ask(self, bot, user, admins):
+        """Ask the admins about someone who wrote; what to tell them."""
+        unknown = f"Sorry, I don't know you. Your user id is {user.id}."
+        if user.id in self.refused or not admins:
+            return unknown
+        if user.id not in self.requests:
+            name = display_name(user)
+            request = self.requests[user.id] = {"name": name, "messages": []}
+            buttons = [[{"text": "✅ Tonight", "callback_data": f"admit:{user.id}:night"},
+                        {"text": "✅ For good", "callback_data": f"admit:{user.id}:good"},
+                        {"text": "❌ No", "callback_data": f"admit:{user.id}:no"}]]
+            for admin in sorted(admins):
+                try:
+                    sent = await bot.send_message(admin, f"{name} would like to use the bot.",
+                                                  reply_markup=keyboard(buttons))
+                    request["messages"].append((admin, sent.message_id))
+                except Exception:
+                    log.warning("could not ask admin %s", admin)
+        return f"I don't know you yet, so I've asked to let you in. Your user id is {user.id}."
+
+    def decide(self, user_id, how):
+        """Let them in tonight or for good, or refuse them; None when an admin
+        already decided."""
+        request = self.requests.pop(user_id, None)
+        if request is None:
+            return None
+        if how == "no":
+            self.refused[user_id] = request["name"]
+        else:
+            until = until_morning(self.now()).isoformat() if how == "night" else None
+            self.guests[user_id] = {"name": request["name"], "until": until}
+        self.save()
+        return request
+
+    def remove(self, user_id):
+        removed = self.guests.pop(user_id, None) or self.refused.pop(user_id, None)
+        self.save()
+        return removed
+
+
+def guests_view(guests):
+    for user_id in list(guests.guests):
+        guests.let_in(user_id)  # forgets those whose night is over
+    lines, buttons = [], []
+    for user_id, guest in sorted(guests.guests.items()):
+        until = f"until {datetime.datetime.fromisoformat(guest['until']):%H:%M}" if guest["until"] else "for good"
+        lines.append(f"{guest['name']}, {until}")
+        buttons.append([{"text": f"❌ {guest['name']}", "callback_data": f"guests:remove:{user_id}"}])
+    if guests.refused:
+        lines.append("Refused: " + ", ".join(guests.refused[u] for u in sorted(guests.refused)))
+        buttons += [[{"text": f"↩ Forget refusing {name}", "callback_data": f"guests:forget:{user_id}"}]
+                    for user_id, name in sorted(guests.refused.items())]
+    if not guests.guests:
+        lines.insert(0, "No guests.")
+    else:
+        lines.insert(0, "Guests:")
+    return "\n".join(lines), buttons
+
+
+async def admit_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, user_id, how = query.data.split(":")
+    request = context.bot_data["guests"].decide(int(user_id), how)
+    if request is None:
+        await query.edit_message_text("Already decided.")
+        return
+    by = display_name(query.from_user)
+    decided, told = {
+        "night": (f"let in until {MORNING}:00 by {by}.", f"You're in until {MORNING}:00 in the morning. "
+                                                         "/start shows the player."),
+        "good": (f"let in for good by {by}.", "You're in. /start shows the player."),
+        "no": (f"refused by {by}.", "Sorry, you can't use this bot."),
+    }[how]
+    for chat_id, message_id in request["messages"]:
+        try:
+            await context.bot.edit_message_text(f"{request['name']}: {decided}", chat_id=chat_id,
+                                                message_id=message_id)
+        except BadRequest as error:
+            log.warning("could not update a request: %s", error)
+    await context.bot.send_message(int(user_id), told)
+
+
+async def guests_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text, buttons = guests_view(context.bot_data["guests"])
+    await reply(update, text, buttons)
+
+
+async def guests_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, action, user_id = query.data.split(":")
+    user_id = int(user_id)
+    guests = context.bot_data["guests"]
+    was_guest = user_id in guests.guests
+    guests.remove(user_id)
+    if action == "remove" and was_guest:
+        context.bot_data["players"].messages.pop(user_id, None)  # their player stops following
+        await context.bot.send_message(user_id, "You're no longer a guest. Thanks for coming over!")
+    text, buttons = guests_view(guests)
+    await query.edit_message_text(text, reply_markup=keyboard(buttons))
+
+
 # --- Handlers ------------------------------------------------------------------
 
 
-def only_for(allowed):
-    """Runs before every other handler: strangers only learn their user id."""
+def admin_only(update):
+    """Whether the message or button is one only admins may use."""
+    if update.callback_query:
+        return (update.callback_query.data or "").startswith(("imp:", "check:", "admit:", "guests:"))
+    text = (update.message.text or "") if update.message else ""
+    if not text.startswith("/") or len(text) < 2:
+        return False
+    command = text[1:].split()[0].split("@")[0]  # "/import@the_bot" in a group
+    return command in ("import", "guests")
+
+
+def only_for(admins, guests):
+    """Runs before every other handler: admins may do anything, guests what
+    the player does; anyone else is asked to wait while the admins decide."""
 
     async def guard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user = update.effective_user
-        if user is None or user.id in allowed:
+        if user is None:
+            raise ApplicationHandlerStop
+        if user.id in admins:
             return
+        if guests.let_in(user.id):
+            if not admin_only(update):
+                return
+            if update.callback_query:
+                await update.callback_query.answer(ONLY_ADMINS)
+            elif update.message:
+                await update.message.reply_text(ONLY_ADMINS)
+            raise ApplicationHandlerStop
         log.warning("ignored user %s (%s)", user.id, user.username)
-        if update.message:
-            await update.message.reply_text(f"Sorry, I don't know you. Your user id is {user.id}.")
+        if update.callback_query:
+            await update.callback_query.answer()
+        elif update.message:
+            await update.message.reply_text(await guests.ask(context.bot, user, admins))
         raise ApplicationHandlerStop
 
     return guard
@@ -585,7 +778,7 @@ async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await reply(update, HELP)
+    await reply(update, ADMIN_HELP if update.effective_user.id in context.bot_data["admins"] else HELP)
 
 
 async def playlist_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -626,6 +819,10 @@ def read_token():
     return os.environ.get("TELEGRAM_BOT_TOKEN")
 
 
+def default_state():
+    return os.environ.get("TELEGRAM_STATE") or Path.home() / ".local/share/rotation-fm/telegram-bot"
+
+
 def read_allowed_users():
     """User ids from TELEGRAM_ALLOWED_USERS and the file in TELEGRAM_ALLOWED_USERS_FILE."""
     ids = os.environ.get("TELEGRAM_ALLOWED_USERS", "")
@@ -635,15 +832,21 @@ def read_allowed_users():
     return {int(u) for u in ids.replace(",", " ").split()}
 
 
-def build(token, allowed, api_url="https://api.telegram.org", volume_range=None):
-    asker = Asker(sorted(allowed))
-
-    players = Players(volume_levels(volume_range))
+def build(token, admins, api_url="https://api.telegram.org", volume_range=None, state=None):
+    asker = Asker(sorted(admins))
+    guests = Guests(Path(state or default_state()) / "guests.json")
+    players = Players(volume_levels(volume_range), may_see=lambda chat: chat in admins or guests.let_in(chat))
 
     background = []
 
     async def post_init(application):
         await application.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
+        for admin in admins:  # admins see their commands too
+            try:
+                await application.bot.set_my_commands([BotCommand(c, d) for c, d in ADMIN_COMMANDS],
+                                                      scope=BotCommandScopeChat(admin))
+            except BadRequest:  # they haven't talked to the bot yet
+                pass
         background.append(asyncio.create_task(asker.keep_checking(application.bot)))
         background.append(asyncio.create_task(players.follow(application.bot)))
         log.info("waiting for messages")
@@ -662,15 +865,20 @@ def build(token, allowed, api_url="https://api.telegram.org", volume_range=None)
     )
     application.bot_data["asker"] = asker
     application.bot_data["players"] = players
-    application.add_handler(TypeHandler(Update, only_for(allowed)), group=-1)
+    application.bot_data["guests"] = guests
+    application.bot_data["admins"] = admins
+    application.add_handler(TypeHandler(Update, only_for(admins, guests)), group=-1)
     application.add_handlers([
         CommandHandler("play", play(shuffle=False)),
         CommandHandler("shuffle", play(shuffle=True)),
         CommandHandler("skip", skip),
         CommandHandler("queue", queue),
         CommandHandler("import", import_music),
+        CommandHandler("guests", guests_command),
         CommandHandler("start", start),
         CallbackQueryHandler(import_button, pattern=r"^imp:"),
+        CallbackQueryHandler(admit_button, pattern=r"^admit:"),
+        CallbackQueryHandler(guests_button, pattern=r"^guests:"),
         CallbackQueryHandler(playlist_button, pattern=r"^(play|shuffle):"),
         CallbackQueryHandler(player_button),
         MessageHandler(filters.TEXT, help_text),  # anything else
@@ -698,7 +906,7 @@ def main():
         sys.exit("telegram-bot: set TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN_FILE (from @BotFather)")
     allowed = read_allowed_users()
     if not allowed:
-        log.warning("No allowed users: the bot only tells people their user id")
+        log.warning("No admins: the bot only tells people their user id")
     volume_range = os.environ.get("TELEGRAM_VOLUME_RANGE")
     application = build(token, allowed, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"),
                         float(volume_range) if volume_range else None)

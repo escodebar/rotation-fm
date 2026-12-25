@@ -4,6 +4,32 @@ Control the music from your phone: the same as [dj](../dj/README.md) and the
 [librarian](../librarian/README.md), through Telegram. Every action runs
 `dj` or `librarian`, so it behaves exactly the same.
 
+## Admins and guests
+
+**Admins** are the user ids in `TELEGRAM_ALLOWED_USERS` (and its file). They
+can do everything: play, import, check and remove albums, and let guests in.
+
+**Guests** are friends who come over. They can use the player: see what's
+playing, skip, browse the albums and playlists, play something, change the
+volume. They can't import, check albums, or let others in, and the bot doesn't
+show them those buttons.
+
+Anyone else who writes to the bot is asked to wait, and every admin gets:
+
+```
+User 999 (@ana) would like to use the bot.
+[ ✅ Tonight ]  [ ✅ For good ]  [ ❌ No ]
+```
+
+The first admin to answer decides; the question then says who decided, for
+every admin. **Tonight** lets them in until 6:00 the next morning, the
+computer's local time; **For good** until an admin removes them. Someone
+refused isn't asked about again. `/guests` lists the guests and the refused,
+with a button to remove each guest or to forget a refusal.
+
+The bot keeps its guests in `guests.json` in its state folder
+(`TELEGRAM_STATE`), readable only by the user running it.
+
 ## The player
 
 `/start` shows the player: one message with the album's cover, what's
@@ -35,7 +61,7 @@ paused, resumed or stopped (not on every track). The cover comes from MPD
 (`dj cover`): a cover image in the album's folder, or one embedded in its
 files. When there is none, or nothing plays, the player shows a plain square.
 beets' `fetchart` plugin puts a `cover.jpg` in each album's folder as it
-imports; `beet fetchart` does it for albums imported before. Everyone allowed has their
+imports; `beet fetchart` does it for albums imported before. Everyone has their
 own player; `/start` again moves it to the bottom of the chat. After the bot
 restarts, `/start` brings it back.
 
@@ -77,7 +103,8 @@ The commands do the same without the player, for when you know what you want.
 | `/play`, `/shuffle`  | shows a button per playlist                              |
 | `/skip`              | `dj skip`                                                |
 | `/queue <album>`     | `dj queue <album>`                                       |
-| `/import`            | `librarian import`                                       |
+| `/import`            | `librarian import` (admins)                              |
+| `/guests`            | lists the guests, to remove them (admins)                |
 | `/start`             | shows the player                                         |
 
 The bot replies with what dj printed.
@@ -87,7 +114,7 @@ The bot replies with what dj printed.
 When an import skips albums (no confident match), the bot asks about each one.
 It asks only whoever sent `/import`; nobody else is bothered with it. When the
 import was started from the terminal, it can't tell who that was, so it asks
-everyone allowed. The question lists beets'
+every admin. The question lists beets'
 suggestions as buttons (five at a time, with "More suggestions"), plus "Import
 as tagged" and "Skip". Tapping a suggestion imports the album as exactly that
 release.
@@ -101,7 +128,7 @@ the end or is missing.
 1. In Telegram, talk to [@BotFather](https://t.me/BotFather): `/newbot`,
    choose a name. It gives you a token.
 2. Start the bot with the token (see below) and send it any message. It
-   answers with your user id, and does nothing else for unknown users.
+   answers with your user id: you're not an admin yet.
 3. Restart it with your id in `TELEGRAM_ALLOWED_USERS`.
 
 ```bash
@@ -112,15 +139,16 @@ Run it on the computer that runs MPD, with the same environment as dj and the
 librarian (`MPD_HOST`, `PLAYLISTS_DIR`, `LIBRARIAN_INCOMING`, ...). It asks Telegram for new messages (long
 polling), so it needs no open port or public address.
 
-Keep the token secret: anyone with it can impersonate the bot. Only the
-allowed users can make it do anything.
+Keep the token secret: anyone with it can impersonate the bot. Only admins,
+and the guests they let in, can make it do anything.
 
 ## Configuration
 
 | Environment variable     | Default                                       |
 |--------------------------|-----------------------------------------------|
 | `TELEGRAM_BOT_TOKEN_FILE`| file holding the token (or `TELEGRAM_BOT_TOKEN`) |
-| `TELEGRAM_ALLOWED_USERS` | none: user ids, separated by commas or spaces |
-| `TELEGRAM_ALLOWED_USERS_FILE` | file with more user ids, to keep them out of your configuration |
+| `TELEGRAM_ALLOWED_USERS` | none: the admins' user ids, separated by commas or spaces |
+| `TELEGRAM_ALLOWED_USERS_FILE` | file with more admins, to keep them out of your configuration |
+| `TELEGRAM_STATE`         | `~/.local/share/rotation-fm/telegram-bot`: where it keeps the guests |
 | `TELEGRAM_VOLUME_RANGE`  | none: the range of the sound card's volume control in dB (see [the player](#the-player)) |
 | `TELEGRAM_API_URL`       | `https://api.telegram.org`                    |

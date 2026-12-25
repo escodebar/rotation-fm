@@ -5,6 +5,7 @@ would be sent, and dj's answers are given.
 """
 
 import asyncio
+import datetime
 import json
 import logging
 from types import SimpleNamespace
@@ -14,10 +15,11 @@ from telegram.ext import ApplicationHandlerStop
 
 from oldaq.music import telegram_bot as bot_module
 from oldaq.music.telegram_bot import (
-    import_button, import_summary, only_for, question, question_buttons, read_allowed_users, shown,
+    Guests, guests_view, import_button, import_summary, only_for, question, question_buttons, read_allowed_users,
+    shown, until_morning,
 )
 
-ME, STRANGER = 111, 999
+ME, FRIEND, STRANGER = 111, 222, 999
 
 
 class Chat:
@@ -25,17 +27,18 @@ class Chat:
     what it replies and how it edits the message."""
 
     def __init__(self, sender, data=""):
-        self.replies, self.edits = [], []
-        self.effective_user = SimpleNamespace(id=sender, username=f"user{sender}")
-        self.data = data
+        self.replies, self.edits, self.answers = [], [], []
+        self.effective_user = SimpleNamespace(id=sender, username=f"user{sender}", first_name=f"User {sender}")
+        self.data, self.text = data, ""
         self.message = self if not data else None
         self.callback_query = self if data else None
 
     async def reply_text(self, text, reply_markup=None):
         self.replies.append(text)
 
-    async def answer(self):
-        pass
+    async def answer(self, text=None):
+        if text:
+            self.answers.append(text)
 
     async def edit_message_text(self, text, reply_markup=None):
         self.edits.append(text)
@@ -97,30 +100,181 @@ def callback_data(buttons):
 # --- Who the bot answers ------------------------------------------------------
 
 
-def test_strangers_only_learn_their_user_id():
-    chat = Chat(STRANGER)
+class Bot:
+    """Stands in for the bot's own messages: records what it sends."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def send_message(self, chat_id, text, reply_markup=None):
+        self.sent.append((chat_id, text, reply_markup))
+        return SimpleNamespace(message_id=len(self.sent))
+
+
+def guests(tmp_path, now="2026-12-25T22:00:00+01:00"):
+    clock = {"now": datetime.datetime.fromisoformat(now)}
+    g = Guests(tmp_path / "state" / "guests.json", now=lambda: clock["now"])
+    g.clock = clock
+    return g
+
+
+def guard(chat, guest_list, admins=frozenset({ME, FRIEND}), bot=None):
+    context = SimpleNamespace(bot=bot or Bot())
+    run(only_for(set(admins), guest_list)(chat, context))
+    return context.bot
+
+
+def test_strangers_are_told_their_id_and_the_admins_are_asked(tmp_path):
+    chat, bot = Chat(STRANGER), Bot()
 
     with pytest.raises(ApplicationHandlerStop):  # no other handler runs
-        run(only_for({ME})(chat, None))
+        guard(chat, guests(tmp_path), bot=bot)
 
-    assert chat.replies == ["Sorry, I don't know you. Your user id is 999."]
+    assert chat.replies == ["I don't know you yet, so I've asked to let you in. Your user id is 999."]
+    assert [(to, text) for to, text, _ in bot.sent] == [
+        (ME, "User 999 (@user999) would like to use the bot."),
+        (FRIEND, "User 999 (@user999) would like to use the bot.")]
+    assert callback_data(bot.sent[0][2].to_dict()["inline_keyboard"]) == [
+        "admit:999:night", "admit:999:good", "admit:999:no"]
 
 
-def test_buttons_pressed_by_strangers_do_nothing():
-    chat = Chat(STRANGER, data="imp:a1b2c3d4:skip")
+def test_admins_are_asked_once_per_stranger(tmp_path):
+    guest_list, bot = guests(tmp_path), Bot()
+    for _ in range(3):
+        with pytest.raises(ApplicationHandlerStop):
+            guard(Chat(STRANGER), guest_list, bot=bot)
+
+    assert len(bot.sent) == 2  # one question per admin
+
+
+def test_without_admins_strangers_only_learn_their_id(tmp_path):
+    chat, bot = Chat(STRANGER), Bot()
 
     with pytest.raises(ApplicationHandlerStop):
-        run(only_for({ME})(chat, None))
+        guard(chat, guests(tmp_path), admins=set(), bot=bot)
 
-    assert chat.replies == [] and chat.edits == []
+    assert chat.replies == ["Sorry, I don't know you. Your user id is 999."] and bot.sent == []
 
 
-def test_allowed_users_pass():
+def test_buttons_pressed_by_strangers_do_nothing(tmp_path):
+    chat, bot = Chat(STRANGER, data="imp:a1b2c3d4:skip"), Bot()
+
+    with pytest.raises(ApplicationHandlerStop):
+        guard(chat, guests(tmp_path), bot=bot)
+
+    assert chat.replies == [] and chat.edits == [] and bot.sent == []
+
+
+def test_admins_pass():
     chat = Chat(ME)
 
-    run(only_for({ME})(chat, None))
+    run(only_for({ME}, None)(chat, None))
 
     assert chat.replies == []
+
+
+def let_in(guest_list, how="good"):
+    run(guest_list.ask(Bot(), SimpleNamespace(id=STRANGER, first_name="Ana", username=None), {ME}))
+    return guest_list.decide(STRANGER, how)
+
+
+@pytest.mark.parametrize("data", ["skip", "level:3", "artists:0", "now:2", "pplay:Top 10"])
+def test_guests_may_use_the_player(tmp_path, data):
+    guest_list = guests(tmp_path)
+    let_in(guest_list)
+
+    guard(Chat(STRANGER, data=data), guest_list)
+
+
+@pytest.mark.parametrize("data", ["imp:a1b2c3d4:skip", "check:2", "admit:333:good", "guests:remove:333"])
+def test_guests_may_not_press_the_admins_buttons(tmp_path, data):
+    guest_list = guests(tmp_path)
+    let_in(guest_list)
+    chat = Chat(STRANGER, data=data)
+
+    with pytest.raises(ApplicationHandlerStop):
+        guard(chat, guest_list)
+
+    assert chat.answers == ["Only admins can do that."]
+
+
+@pytest.mark.parametrize("text", ["/import", "/guests", "/import@rotation_fm_bot"])
+def test_guests_may_not_use_the_admins_commands(tmp_path, text):
+    guest_list = guests(tmp_path)
+    let_in(guest_list)
+    chat = Chat(STRANGER)
+    chat.text = text
+
+    with pytest.raises(ApplicationHandlerStop):
+        guard(chat, guest_list)
+
+    assert chat.replies == ["Only admins can do that."]
+
+
+def test_tonight_lasts_until_six_in_the_morning():
+    def at(text):
+        return datetime.datetime.fromisoformat(text)
+
+    assert until_morning(at("2026-12-25T22:00:00+01:00")) == at("2026-12-26T06:00:00+01:00")
+    assert until_morning(at("2026-12-26T02:30:00+01:00")) == at("2026-12-26T06:00:00+01:00")
+
+
+def test_a_guest_for_tonight_is_gone_in_the_morning(tmp_path):
+    guest_list = guests(tmp_path)
+    let_in(guest_list, "night")
+    assert guest_list.let_in(STRANGER)
+
+    guest_list.clock["now"] = datetime.datetime.fromisoformat("2026-12-26T06:00:00+01:00")
+
+    assert not guest_list.let_in(STRANGER)
+    assert guests_view(guest_list)[0] == "No guests."
+
+
+def test_the_first_admin_to_answer_decides(tmp_path):
+    guest_list = guests(tmp_path)
+
+    assert let_in(guest_list, "good") is not None
+    assert guest_list.decide(STRANGER, "no") is None  # the second admin is too late
+    assert guest_list.let_in(STRANGER)
+
+
+def test_someone_refused_is_not_asked_about_again(tmp_path):
+    guest_list, bot = guests(tmp_path), Bot()
+    let_in(guest_list, "no")
+
+    told = run(guest_list.ask(bot, SimpleNamespace(id=STRANGER, first_name="Ana", username=None), {ME}))
+
+    assert told == "Sorry, I don't know you. Your user id is 999." and bot.sent == []
+
+
+def test_guests_survive_a_restart_in_a_private_file(tmp_path):
+    guest_list = guests(tmp_path)
+    let_in(guest_list, "good")
+
+    path = tmp_path / "state" / "guests.json"
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert (tmp_path / "state").stat().st_mode & 0o777 == 0o700
+    assert guests(tmp_path).let_in(STRANGER)
+
+
+def test_the_guest_list_offers_to_remove_guests_and_forget_refusals(tmp_path):
+    guest_list = guests(tmp_path)
+    let_in(guest_list, "night")
+    guest_list.refused[333] = "Bob"
+
+    text, buttons = guests_view(guest_list)
+
+    assert text == "Guests:\nAna, until 06:00\nRefused: Bob"
+    assert callback_data(buttons) == ["guests:remove:999", "guests:forget:333"]
+
+
+def test_removing_a_guest(tmp_path):
+    guest_list = guests(tmp_path)
+    let_in(guest_list)
+
+    guest_list.remove(STRANGER)
+
+    assert not guest_list.let_in(STRANGER) and not guests(tmp_path).let_in(STRANGER)
 
 
 def test_allowed_users_come_from_the_variable_and_the_file(monkeypatch, tmp_path):
@@ -334,6 +488,12 @@ def test_a_cover_is_uploaded_once(monkeypatch):
 
 
 from oldaq.music.telegram_bot import album_view, check_result  # noqa: E402
+
+
+def test_guests_are_not_offered_to_check_an_album():
+    albums = [{"artist": "Metronomy", "album": "Love Letters"}]
+
+    assert callback_data(album_view(albums, 0, admin=False)[1]) == ["now:0", "next:0", "artist:0"]
 
 
 def test_an_album_card_offers_to_check_it():

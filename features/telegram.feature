@@ -75,7 +75,38 @@ Feature: Controlling the music from Telegram
     When I send "/hello" to the bot
     Then the bot asks "/play <playlist> regenerates a playlist and plays it."
 
-  Scenario: Strangers only learn their user id
+  Scenario: A friend who comes over is let in for the night
     When a stranger sends "/queue Love Letters" to the bot
-    Then the bot answers the stranger "Sorry, I don't know you. Your user id is 999."
+    Then the bot answers the stranger "I don't know you yet, so I've asked to let you in. Your user id is 999."
     And nothing is playing
+    And the bot asks "User 999 would like to use the bot."
+    And the bot asks my friend "User 999 would like to use the bot."
+    When I press "✅ Tonight"
+    Then the question turns into "User 999: let in until 6:00 by User 111."
+    And the bot tells my friend "User 999: let in until 6:00 by User 111."
+    And the bot answers the stranger "You're in until 6:00 in the morning. /start shows the player."
+    When the stranger sends "/queue Love Letters" to the bot
+    Then "Love Letters" is playing
+
+  Scenario: Guests can't import
+    Given a guest I let in for good
+    When the guest sends "/import" to the bot
+    Then the bot answers the guest "Only admins can do that."
+
+  Scenario: Someone refused isn't asked about again
+    When a stranger sends "/skip" to the bot
+    And I press "❌ No"
+    Then the bot answers the stranger "Sorry, you can't use this bot."
+    When the stranger sends "/skip" to the bot
+    Then the bot answers the stranger "Sorry, I don't know you. Your user id is 999."
+    And I was asked about the stranger once
+
+  Scenario: Removing a guest
+    Given a guest I let in for good
+    When I send "/guests" to the bot
+    Then the bot asks "Guests:\nUser 999, for good"
+    When I press "❌ User 999"
+    Then the question turns into "No guests."
+    And the bot answers the guest "You're no longer a guest. Thanks for coming over!"
+    When the guest sends "/queue Love Letters" to the bot
+    Then nothing is playing

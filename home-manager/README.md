@@ -155,8 +155,8 @@ sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.servi
 | `listeningHistory.database`         | `~/.local/share/rotation-fm/listening-history.db`   |
 | `telegramBot.enable`                | `false`                                             |
 | `telegramBot.tokenFile`             | file with the token from @BotFather                 |
-| `telegramBot.allowedUsers`          | `[]`: Telegram user ids                             |
-| `telegramBot.allowedUsersFile`      | `null`: file with more user ids (e.g. from sops-nix) |
+| `telegramBot.allowedUsers`          | `[]`: the admins' Telegram user ids; they let guests in |
+| `telegramBot.allowedUsersFile`      | `null`: file with more admins (e.g. from sops-nix)   |
 | `telegramBot.volumeRange`           | `null`: the range in dB of the card's control MPD turns, for the player's volume levels (see the [bot](../telegram-bot/README.md#the-player)) |
 
 Services: `rotation-fm-history`, `rotation-fm-tracker`,

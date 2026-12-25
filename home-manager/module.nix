@@ -129,13 +129,13 @@ in {
       allowedUsers = mkOption {
         type = types.listOf types.int;
         default = [];
-        description = "Telegram user ids allowed to use the bot. Others only get told their id.";
+        description = "Telegram user ids of the bot's admins. Others can ask to be let in as guests.";
       };
       allowedUsersFile = mkOption {
         type = types.nullOr types.str;
         default = null;
         example = lib.literalExpression ''config.sops.secrets."rotation-fm/telegram-users".path'';
-        description = "File with more allowed user ids (separated by commas, spaces or lines), to keep them out of the configuration and the Nix store. Read at run time.";
+        description = "File with more admins' user ids (separated by commas, spaces or lines), to keep them out of the configuration and the Nix store. Read at run time.";
       };
       volumeRange = mkOption {
         type = types.nullOr types.ints.positive;

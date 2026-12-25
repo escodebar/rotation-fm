@@ -8,6 +8,10 @@ dj play <playlist-name> --shuffle   # ... with the albums in random order
 dj skip                     # skip to the next album in the playlist
 dj queue <album-name>       # play this album after the current one,
                             # then continue with the playlist
+dj queue <album-name> --now # play this album right away instead
+dj status                   # what's playing, and what comes next
+dj albums                   # every album in the library
+dj show <playlist-name>     # regenerate the playlist and list its albums
 dj playlists                # list the playlists MPD knows
 dj import                   # look for new music in the incoming folders
 dj pending                  # albums waiting for a decision
@@ -29,6 +33,28 @@ dj resolve <id> --release <release-id> | --as-is | --skip
   when paused). If nothing is playing (stopped, or the queue played through),
   it clears the queue and plays the album right away: what was left in the
   queue was already played or abandoned, and doesn't play again after it.
+  With `--artist <name>` it only looks at that artist's albums, for titles
+  several artists share.
+- `queue --now` puts the album right after the current one and jumps to it,
+  so the playlist goes on after it. Per the
+  [definitions](../../playlist-generator/README.md#definitions), this counts as
+  skipping the album that was playing.
+- `status` prints `Playing`, `Paused` or `Stopped`, the current album and the
+  next one in the queue:
+
+  ```
+  Playing Metronomy - Love Letters
+  Next: Metronomy - Summer 08
+  ```
+
+  With `--follow` it keeps running and prints again whenever the album or the
+  state changes (not on every track).
+- `albums` lists every album MPD knows, one `artist - album` per line, sorted
+  by artist, then album.
+- `show` regenerates the playlist like `play` does, and lists its albums
+  without playing them.
+- `status`, `albums` and `show` print JSON with `--json`, one object per line
+  for `status --follow`.
 
 ## Configuration
 

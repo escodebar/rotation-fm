@@ -1,6 +1,7 @@
 """dj: play the smart playlists album by album through MPD."""
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -23,9 +24,26 @@ def album_of(song):
     return (first(song.get("albumartist")) or first(song.get("artist")), first(song.get("album")))
 
 
+def artist_of(song):
+    return first(song.get("albumartist")) or first(song.get("artist"))
+
+
 def album_name(song):
-    artist = first(song.get("albumartist")) or first(song.get("artist"))
-    return f"{artist} - {first(song.get('album'))}"
+    return f"{artist_of(song)} - {first(song.get('album'))}"
+
+
+def described(song):
+    return {"artist": artist_of(song), "album": first(song.get("album"))}
+
+
+def albums_in(songs):
+    """The albums of a list of songs, in order, each with its first song."""
+    seen, albums = set(), []
+    for song in songs:
+        if song.get("file") and album_of(song) not in seen:
+            seen.add(album_of(song))
+            albums.append(song)
+    return albums
 
 
 def number(value):
@@ -67,7 +85,8 @@ def current_album_end(client):
     return position
 
 
-def play(client, name, shuffle):
+def generate(client, name, shuffle=False):
+    """Regenerate a smart playlist; return its name as MPD knows it."""
     command = ["smart-playlists", name] + (["--shuffle"] if shuffle else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode != 0:
         sys.exit(1)
@@ -75,7 +94,11 @@ def play(client, name, shuffle):
     if not matches:
         sys.exit(f"dj: MPD does not know the playlist {name!r}; is PLAYLISTS_DIR "
                  "MPD's playlist_directory?")
-    playlist = matches[0]
+    return matches[0]
+
+
+def play(client, name, shuffle):
+    playlist = generate(client, name, shuffle)
     client.clear()
     client.load(playlist)
     if client.status().get("playlistlength", "0") == "0":
@@ -85,6 +108,57 @@ def play(client, name, shuffle):
     client.single(0)
     client.play(0)
     print(f"Playing {playlist}: {album_name(client.currentsong())}")
+
+
+def show(client, name, as_json=False):
+    playlist = generate(client, name)
+    albums = [described(song) for song in albums_in(client.listplaylistinfo(playlist))]
+    if as_json:
+        print(json.dumps({"playlist": playlist, "albums": albums}))
+        return
+    print(f"{playlist}: {len(albums)} album(s)")
+    for n, album in enumerate(albums, 1):
+        print(f"{n}. {album['artist']} - {album['album']}")
+
+
+def albums(client, as_json=False):
+    found = sorted((described(song) for song in albums_in(client.listallinfo())),
+                   key=lambda a: (a["artist"].lower(), a["album"].lower()))
+    for album in found:
+        print(json.dumps(album) if as_json else f"{album['artist']} - {album['album']}")
+
+
+def status(client):
+    """What's playing and what comes next, as a dict."""
+    state = client.status().get("state", "stop")
+    end = current_album_end(client)
+    if end is None:
+        return {"state": "stop", "album": None, "next": None}
+    queue = client.playlistinfo()
+    return {"state": state, "album": described(client.currentsong()),
+            "next": described(queue[end]) if end < len(queue) else None}
+
+
+def status_text(current):
+    if current["album"] is None:
+        return "Stopped"
+    word = "Playing" if current["state"] == "play" else "Paused"
+    lines = [f"{word} {current['album']['artist']} - {current['album']['album']}"]
+    if current["next"]:
+        lines.append(f"Next: {current['next']['artist']} - {current['next']['album']}")
+    return "\n".join(lines)
+
+
+def print_status(client, as_json=False, follow=False):
+    last = None
+    while True:
+        current = status(client)
+        if current != last:  # a new track of the same album changes nothing
+            print(json.dumps(current) if as_json else status_text(current), flush=True)
+            last = current
+        if not follow:
+            return
+        client.idle("player", "playlist")
 
 
 def playlists(client):
@@ -104,8 +178,10 @@ def skip(client):
     print(f"Playing {album_name(client.currentsong())}")
 
 
-def queue(client, name):
+def queue(client, name, artist=None, now=False):
     songs = client.search("album", name)
+    if artist:
+        songs = [s for s in songs if simple(artist_of(s)) == simple(artist)]
     albums = {}
     for song in songs:
         albums.setdefault(album_of(song), []).append(song)
@@ -127,7 +203,7 @@ def queue(client, name):
     position = 0 if end is None else end
     for offset, track in enumerate(tracks):
         client.addid(track["file"], position + offset)
-    if end is None:
+    if end is None or now:
         client.play(position)
         print(f"Playing {album_name(tracks[0])}")
     else:
@@ -147,6 +223,14 @@ def main(argv=None):
     play_parser.add_argument("--shuffle", action="store_true", help="shuffle the albums")
     commands.add_parser("skip", help="skip to the next album")
     commands.add_parser("playlists", help="list the playlists MPD knows")
+    show_parser = commands.add_parser("show", help="regenerate a smart playlist and list its albums")
+    show_parser.add_argument("playlist")
+    show_parser.add_argument("--json", action="store_true")
+    albums_parser = commands.add_parser("albums", help="list every album in the library")
+    albums_parser.add_argument("--json", action="store_true")
+    status_parser = commands.add_parser("status", help="what's playing, and what comes next")
+    status_parser.add_argument("--json", action="store_true")
+    status_parser.add_argument("--follow", action="store_true", help="print again when the album changes")
     import_parser = commands.add_parser("import", help="look for new music in the incoming folders")
     import_parser.add_argument("--json", action="store_true")
     pending_parser = commands.add_parser("pending", help="list albums waiting for a decision")
@@ -159,6 +243,8 @@ def main(argv=None):
     choice.add_argument("--skip", action="store_true", help="leave it in the incoming folder")
     queue_parser = commands.add_parser("queue", help="play an album after the current one")
     queue_parser.add_argument("album", help="album title (or part of it)")
+    queue_parser.add_argument("--artist", help="only this artist's albums")
+    queue_parser.add_argument("--now", action="store_true", help="play it right away")
     args = parser.parse_args(argv)
 
     if args.command == "import":
@@ -175,10 +261,19 @@ def main(argv=None):
         play(client, args.playlist, args.shuffle)
     elif args.command == "playlists":
         playlists(client)
+    elif args.command == "show":
+        show(client, args.playlist, args.json)
+    elif args.command == "albums":
+        albums(client, args.json)
+    elif args.command == "status":
+        try:
+            print_status(client, args.json, args.follow)
+        except KeyboardInterrupt:
+            pass
     elif args.command == "skip":
         skip(client)
     else:
-        queue(client, args.album)
+        queue(client, args.album, args.artist, args.now)
     return 0
 
 

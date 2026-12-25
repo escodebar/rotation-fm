@@ -70,7 +70,7 @@ audio_output {{
 """)
     process = subprocess.Popen(["mpd", "--no-daemon", "--stderr", str(config)],
                                stdout=subprocess.DEVNULL, stderr=(root / "log").open("w"))
-    # MPD scans the music folder before it accepts connections.
+    # Wait for MPD to accept connections.
     for _ in range(100):
         try:
             socket.create_connection(("127.0.0.1", port), timeout=1).close()
@@ -79,6 +79,12 @@ audio_output {{
             if process.poll() is not None:
                 pytest.fail("MPD did not start:\n" + (root / "log").read_text())
             time.sleep(0.1)
+    # With a new database, the first scan finishes after the port opens.
+    client = mpd.MPDClient()
+    client.connect("127.0.0.1", port)
+    while int(client.stats()["albums"]) < len(ALBUMS):
+        time.sleep(0.1)
+    client.disconnect()
     yield port
     process.terminate()
     process.wait()

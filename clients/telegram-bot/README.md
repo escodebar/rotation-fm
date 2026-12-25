@@ -3,6 +3,51 @@
 Control the music from your phone: the same as [dj](../dj/README.md), through
 Telegram. Every action runs `dj`, so it behaves exactly the same.
 
+## The player
+
+`/start` shows the player: one message that says what's playing, and buttons
+to control it.
+
+```
+▶ Metronomy - Love Letters
+Next: Metronomy - Summer 08
+
+[ ⏭ Skip ]  [ 💿 Albums ]  [ 📋 Playlists ]
+```
+
+The player updates itself when the album changes, or when the music is
+paused, resumed or stopped (not on every track). Everyone allowed has their
+own player; `/start` again moves it to the bottom of the chat. After the bot
+restarts, `/start` brings it back.
+
+Tapping through the player edits that same message instead of sending new
+ones, so the chat stays clean. "◀ Back" leads back up, to the player in the end.
+
+- **💿 Albums:** the artists, ten per page with "◀ Previous" and "Next ▶".
+  Tapping an artist shows their albums; tapping an album shows what to do
+  with it:
+
+  ```
+  Metronomy - Love Letters
+  [ ▶ Play now ]  [ ⏭ Play next ]  [ ◀ Back ]
+  ```
+
+  "Play now" is `dj queue --now`, "Play next" is `dj queue`.
+- **📋 Playlists:** a button per playlist. Tapping one regenerates it (`dj
+  show`) and lists its albums, the first ten of a long one:
+
+  ```
+  Top 10: 3 albums
+  1. Metronomy - Love Letters
+  2. Metronomy - Summer 08
+  3. Metronomy - The English Riviera
+  [ ▶ Play ]  [ 🔀 Shuffle ]  [ ◀ Back ]
+  ```
+
+## Commands
+
+The commands do the same without the player, for when you know what you want.
+
 | Message              | Does                                                     |
 |----------------------|----------------------------------------------------------|
 | `/play <playlist>`   | `dj play <playlist>`                                     |
@@ -11,6 +56,7 @@ Telegram. Every action runs `dj`, so it behaves exactly the same.
 | `/skip`              | `dj skip`                                                |
 | `/queue <album>`     | `dj queue <album>`                                       |
 | `/import`            | `dj import`                                              |
+| `/start`             | shows the player                                         |
 
 The bot replies with what dj printed.
 

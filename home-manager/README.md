@@ -145,7 +145,7 @@ sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.servi
 | Option                              | Default                                             |
 |-------------------------------------|-----------------------------------------------------|
 | `enable`                            | `false`                                             |
-| `incoming`                          | `[]`: folders `dj import` looks in, each `{ path; move ? false; }` |
+| `incoming`                          | `[]`: folders `librarian import` looks in, each `{ path; move ? false; }` |
 | `mpd.host`                          | from `services.mpd.network.listenAddress`           |
 | `mpd.passwordFile`                  | `null`: file with MPD's password, if it has one     |
 | `listeningHistory.port`             | `8737` (local only)                                 |

@@ -21,10 +21,11 @@ Feature: The player in Telegram
     Then the player says "⏹ Nothing is playing"
 
   Scenario: Playing an album right away
-    Given I queue "Love Letters"
-    And I queue "Summer 08"
     When I open the player
-    And I press "💿 Albums"
+    And I queue "Love Letters"
+    And I queue "Summer 08"
+    Then the player says "▶ Metronomy - Love Letters\nNext: Metronomy - Summer 08"
+    When I press "💿 Albums"
     And I press "Metronomy"
     And I press "The English Riviera"
     And I press "▶ Play now"
@@ -32,9 +33,10 @@ Feature: The player in Telegram
     And the player says "Playing Metronomy - The English Riviera\n\n▶ Metronomy - The English Riviera\nNext: Metronomy - Summer 08"
 
   Scenario: Playing an album next
-    Given I queue "Love Letters"
     When I open the player
-    And I press "💿 Albums"
+    And I queue "Love Letters"
+    Then the player says "▶ Metronomy - Love Letters"
+    When I press "💿 Albums"
     And I press "Metronomy"
     And I press "Summer 08"
     And I press "⏭ Play next"
@@ -53,17 +55,19 @@ Feature: The player in Telegram
     And the queue holds "Love Letters", then "Summer 08"
 
   Scenario: Skipping from the player
-    Given I queue "Love Letters"
-    And I queue "Summer 08"
     When I open the player
-    And I press "⏭ Skip"
+    And I queue "Love Letters"
+    And I queue "Summer 08"
+    Then the player says "▶ Metronomy - Love Letters\nNext: Metronomy - Summer 08"
+    When I press "⏭ Skip"
     Then track 1 of "Summer 08" is playing
     And the player says "Playing Metronomy - Summer 08\n\n▶ Metronomy - Summer 08"
 
   Scenario: Back leads to the player
-    Given I queue "Love Letters"
     When I open the player
-    And I press "💿 Albums"
+    And I queue "Love Letters"
+    Then the player says "▶ Metronomy - Love Letters"
+    When I press "💿 Albums"
     And I press "Metronomy"
     And I press "◀ Back"
     And I press "◀ Back"
@@ -72,9 +76,9 @@ Feature: The player in Telegram
   Scenario: The player shows the cover of the album playing
     Given "Love Letters" has a cover
     And "Summer 08" has a cover
+    When I open the player
     And I queue "Love Letters"
     And I queue "Summer 08"
-    When I open the player
     Then the player shows the cover of "Love Letters"
     When I press "⏭ Skip"
     Then the player shows the cover of "Summer 08"
@@ -86,8 +90,9 @@ Feature: The player in Telegram
 
   Scenario: The cover stays while browsing
     Given "Love Letters" has a cover
-    And I queue "Love Letters"
     When I open the player
-    And I press "💿 Albums"
+    And I queue "Love Letters"
+    Then the player shows the cover of "Love Letters"
+    When I press "💿 Albums"
     Then the player says "Artists"
     And the player shows the cover of "Love Letters"

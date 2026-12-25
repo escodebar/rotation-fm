@@ -1,31 +1,34 @@
-# Music Library
+# Librarian
 
-Contains all the available albums and the location of said albums. Provides the
-library to `music-daemon`.
+The dj plays the library; the librarian keeps it.
 
-The library is managed with [beets](https://beets.io): it tags albums
-(MusicBrainz) and files them into the music directory. MPD indexes that same
-directory, and the
-[playlist generator](../playlist-generator/README.md) reads albums from beets.
+**The library** is the music: the music directory, one folder per album, and
+[beets](https://beets.io)' database of what's in it (tagged from
+MusicBrainz). MPD indexes the same directory to play it, and the
+[playlist generator](../playlist-generator/README.md) reads albums from beets'
+database. They only read the library.
+
+**The librarian** (`librarian`) is the one that changes it: it brings new music
+in, and takes care of what's there.
 
 ## Adding music
 
 Copy albums (one folder per album) into one of the incoming folders, then tell
-the DJ to look for them: `dj import`, or `/import` in the
+the librarian to look for them: `librarian import`, or `/import` in the
 [Telegram bot](../clients/telegram-bot/README.md).
 
 - Albums beets matches confidently on MusicBrainz are imported: tagged, filed
   into the music directory, and MPD is told to rescan.
 - The others are skipped and stay in the incoming folder, waiting for a
   decision along with beets' suggestions. The Telegram bot, if it runs, asks
-  about each of them; otherwise `dj pending` lists them and `dj resolve`
-  decides:
+  about each of them; otherwise `librarian pending` lists them and `librarian
+  resolve` decides:
 
 ```bash
-dj pending                          # albums waiting, with numbered suggestions
-dj resolve <id> --release <release-id>   # import as this release
-dj resolve <id> --as-is             # import with the files' own tags
-dj resolve <id> --skip              # leave it, stop asking
+librarian pending                          # albums waiting, with numbered suggestions
+librarian resolve <id> --release <release-id>   # import as this release
+librarian resolve <id> --as-is             # import with the files' own tags
+librarian resolve <id> --skip              # leave it, stop asking
 ```
 
 Albums already in the library (same album artist and album) are not imported
@@ -38,8 +41,8 @@ imports the new ones. `beet import <folder>` still works for anything else.
 
 | Environment variable     | Meaning                                                    |
 |--------------------------|------------------------------------------------------------|
-| `MUSIC_LIBRARY_INCOMING` | Incoming folders separated by `:`; append `=move` to move the files into the library instead of copying them, e.g. `~/Incoming=move:/mnt/music` |
-| `MUSIC_LIBRARY_STATE`    | Where pending albums are kept (default `~/.local/share/oldaq-music/music-library`) |
+| `LIBRARIAN_INCOMING`     | Incoming folders separated by `:`; append `=move` to move the files into the library instead of copying them, e.g. `~/Incoming=move:/mnt/music` |
+| `LIBRARIAN_STATE`        | Where pending albums are kept (default `~/.local/share/rotation-fm/librarian`) |
 | `BEETSDIR`               | beets' own configuration folder (default `~/.config/beets`) |
 
 ## Setup

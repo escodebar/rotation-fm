@@ -2,6 +2,7 @@
   lib,
   python3Packages,
   dj,
+  librarian,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-telegram-bot";
@@ -16,8 +17,8 @@ python3Packages.buildPythonApplication {
   build-system = [python3Packages.hatchling];
   dependencies = [python3Packages.python-telegram-bot];
 
-  # Every action runs dj.
-  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj])];
+  # The music goes through dj, the library through the librarian.
+  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian])];
 
   pythonImportsCheck = ["oldaq.music.telegram_bot"];
   nativeCheckInputs = [python3Packages.pytestCheckHook];

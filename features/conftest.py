@@ -259,7 +259,7 @@ def bot_answers(system, text):
 
 @when("I import from the terminal")
 def import_from_terminal(system):
-    system.run("dj", "import")
+    system.run("librarian", "import")
 
 
 @then(parsers.parse('the bot asks my friend "{text}"'))

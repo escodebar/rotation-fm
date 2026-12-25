@@ -49,7 +49,7 @@ def run(coroutine):
 
 
 async def never(*args):
-    pytest.fail("ran dj")
+    pytest.fail("ran a command")
 
 
 def answers(*outputs):
@@ -175,8 +175,8 @@ def test_button_data_fits_telegram_s_limit_of_64_bytes():
 
 
 def test_choosing_a_suggestion_imports_that_release(monkeypatch):
-    dj, calls = answers("Imported Metronomy - Love Letters")
-    monkeypatch.setattr(bot_module, "dj", dj)
+    librarian, calls = answers("Imported Metronomy - Love Letters")
+    monkeypatch.setattr(bot_module, "librarian", librarian)
     monkeypatch.setattr(bot_module, "pending_albums", pending(entry(2)))
     chat = Chat(ME, data="imp:a1b2c3d4:s:1")
 
@@ -187,7 +187,7 @@ def test_choosing_a_suggestion_imports_that_release(monkeypatch):
 
 
 def test_a_question_already_answered_says_so(monkeypatch):
-    monkeypatch.setattr(bot_module, "dj", never)
+    monkeypatch.setattr(bot_module, "librarian", never)
     monkeypatch.setattr(bot_module, "pending_albums", pending())
     chat = Chat(ME, data="imp:a1b2c3d4:skip")
 
@@ -218,8 +218,8 @@ def test_nothing_new_is_one_line():
     assert import_summary(json.dumps(report)) == "Imported 0 album(s)."
 
 
-def test_an_error_from_dj_is_passed_on():
-    assert import_summary("dj: MPD is not running") == "dj: MPD is not running"
+def test_an_error_from_the_librarian_is_passed_on():
+    assert import_summary("librarian: no incoming folders") == "librarian: no incoming folders"
 
 
 # --- The log --------------------------------------------------------------------

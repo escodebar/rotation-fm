@@ -49,7 +49,7 @@ buy it on vinyl.
 | `LISTENING_HISTORY_URL` | `http://localhost:8737`                  |
 | `LISTENING_HISTORY_DB`  | `~/.local/share/oldaq-music/listening-history.db` |
 | `BEETSDIR`            | `~/.config/beets`                          |
-| `MUSIC_LIBRARY_INCOMING` | none: folders new music is copied into  |
+| `LIBRARIAN_INCOMING` | none: folders new music is copied into  |
 
 ### Installing it
 
@@ -60,7 +60,7 @@ Nix package (`nix build .#dj`, ...).
 ### Running it
 
 In the dev shell (`nix develop` or `direnv allow`), with MPD running and beets
-configured (see [music-library](music-library/README.md)):
+configured (see [librarian](librarian/README.md)):
 
 ```bash
 listening-history     # keep running
@@ -68,10 +68,10 @@ listening-tracker     # keep running
 dj play top-10        # regenerate a playlist and play it
 dj skip               # next album
 dj queue "Some Album" # play an album after the current one
-dj import             # "look, I brought you this": import new music
+librarian import      # "look, I brought you this": import new music
 ```
 
-See [dj](clients/dj/README.md); `smart-playlists` regenerates playlists
+See [dj](clients/dj/README.md) and the [librarian](librarian/README.md); `smart-playlists` regenerates playlists
 without playing them. To do the same from your phone, run the
 [Telegram bot](clients/telegram-bot/README.md).
 

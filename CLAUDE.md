@@ -37,6 +37,10 @@ Decisions so far:
 - Components talk through MPD, the beets library and the listening history's
   HTTP API; how the history stores events is an implementation detail.
 - Playlists are written as `.m3u` files with absolute paths.
+- The library (the music directory and beets' database) is data; the
+  librarian is the only component that changes it. The others only read it:
+  dj through MPD, the playlist generator through beets' database. dj plays,
+  it doesn't import.
 
 This is a monorepo of subsystems. Each component folder is its own Python
 project (`pyproject.toml`) holding its docs and code, in the `oldaq.music`
@@ -51,4 +55,4 @@ reads MPD's and beets' configuration, it doesn't set them.
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
 `PYTHONPATH` and provides the `listening-history`, `listening-tracker`,
-`smart-playlists`, `music-library`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.
+`smart-playlists`, `librarian`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.

@@ -1,7 +1,8 @@
 # Telegram Bot
 
-Control the music from your phone: the same as [dj](../dj/README.md), through
-Telegram. Every action runs `dj`, so it behaves exactly the same.
+Control the music from your phone: the same as [dj](../dj/README.md) and the
+[librarian](../../librarian/README.md), through Telegram. Every action runs
+`dj` or `librarian`, so it behaves exactly the same.
 
 ## The player
 
@@ -60,7 +61,7 @@ The commands do the same without the player, for when you know what you want.
 | `/play`, `/shuffle`  | shows a button per playlist                              |
 | `/skip`              | `dj skip`                                                |
 | `/queue <album>`     | `dj queue <album>`                                       |
-| `/import`            | `dj import`                                              |
+| `/import`            | `librarian import`                                       |
 | `/start`             | shows the player                                         |
 
 The bot replies with what dj printed.
@@ -87,8 +88,8 @@ release.
 TELEGRAM_BOT_TOKEN_FILE=~/.config/rotation-fm/telegram-token TELEGRAM_ALLOWED_USERS=123456789 telegram-bot
 ```
 
-Run it on the computer that runs MPD, with the same environment as dj
-(`MPD_HOST`, `PLAYLISTS_DIR`, ...). It asks Telegram for new messages (long
+Run it on the computer that runs MPD, with the same environment as dj and the
+librarian (`MPD_HOST`, `PLAYLISTS_DIR`, `LIBRARIAN_INCOMING`, ...). It asks Telegram for new messages (long
 polling), so it needs no open port or public address.
 
 Keep the token secret: anyone with it can impersonate the bot. Only the

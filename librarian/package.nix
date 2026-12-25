@@ -3,7 +3,7 @@
   python3Packages,
 }:
 python3Packages.buildPythonApplication {
-  pname = "rotation-fm-music-library";
+  pname = "rotation-fm-librarian";
   version = "0.1.0";
   pyproject = true;
 
@@ -18,11 +18,11 @@ python3Packages.buildPythonApplication {
   # Changes to the library go through the beets command line, of the same beets.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [python3Packages.beets])];
 
-  pythonImportsCheck = ["oldaq.music.music_library"];
+  pythonImportsCheck = ["oldaq.music.librarian"];
 
   meta = {
-    description = "Imports new music into the beets library";
+    description = "Keeps the music library: imports new music";
     license = lib.licenses.gpl3Plus;
-    mainProgram = "music-library";
+    mainProgram = "librarian";
   };
 }

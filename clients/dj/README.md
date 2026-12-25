@@ -14,9 +14,6 @@ dj cover > cover.jpg        # the cover of the album playing
 dj albums                   # every album in the library
 dj show <playlist-name>     # regenerate the playlist and list its albums
 dj playlists                # list the smart playlists
-dj import                   # look for new music in the incoming folders
-dj pending                  # albums waiting for a decision
-dj resolve <id> --release <release-id> | --as-is | --skip
 ```
 
 - `play` runs the [playlist generator](../../playlist-generator/README.md) for
@@ -27,8 +24,6 @@ dj resolve <id> --release <release-id> | --as-is | --skip
   the last album stops playback. Per the
   [definitions](../../playlist-generator/README.md#definitions), this counts as
   skipping the album.
-- `import`, `pending` and `resolve` hand over to the
-  [music library](../../music-library/README.md#adding-music).
 - `queue` finds the album by title (case-insensitive; part of the title works
   if it is unambiguous) and inserts it right after the current album (also
   when paused). If nothing is playing (stopped, or the queue played through),

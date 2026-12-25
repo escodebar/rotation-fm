@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 
 import mpd
 
-TRACKS_PER_ALBUM = 2
+TRACKS_PER_ALBUM = 3
 # When playback starts, MPD fills its output ahead, so the first track seems
 # to end about 0.2 s early. The tracker allows a tenth of a short track's
 # length for that: tracks of 4 s get 0.4 s.
@@ -66,8 +66,8 @@ class System:
             "LISTENING_HISTORY_URL": self.history_url,
             "LISTENING_HISTORY_DB": str(root / "history.db"),
             "BEETSDIR": str(root / "beets"),
-            "MUSIC_LIBRARY_STATE": str(root / "music-library"),
-            "MUSIC_LIBRARY_INCOMING": str(root / "incoming"),
+            "LIBRARIAN_STATE": str(root / "librarian"),
+            "LIBRARIAN_INCOMING": str(root / "incoming"),
         }
         self.incoming = root / "incoming"
         self.incoming.mkdir()

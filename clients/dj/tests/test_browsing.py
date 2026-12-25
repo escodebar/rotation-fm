@@ -114,3 +114,11 @@ def test_status_asks_mpd_for_its_state_once(client):
             return getattr(client, name)
 
     assert dj.status(StartsMeanwhile()) == {"state": "stop", "album": None, "next": None}
+
+
+@pytest.mark.parametrize("command", ["import", "pending", "resolve"])
+def test_dj_plays_and_leaves_the_library_to_the_librarian(command):
+    with pytest.raises(SystemExit) as refused:
+        dj.main([command])
+
+    assert refused.value.code == 2  # argparse: no such command

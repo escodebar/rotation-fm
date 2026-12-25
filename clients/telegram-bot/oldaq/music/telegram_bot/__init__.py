@@ -1,4 +1,5 @@
-"""Telegram bot: control the music from a phone. Every action runs `dj`."""
+"""Telegram bot: control the music from a phone. Playing runs `dj`; the
+library is the librarian's (`librarian`)."""
 
 import asyncio
 import json
@@ -46,24 +47,33 @@ ASK_EVERY = 10  # seconds between looks for albums waiting for a decision
 
 async def dj(*args):
     """Run dj and return what it printed."""
+    return await command("dj", *args)
+
+
+async def librarian(*args):
+    """Run the librarian and return what it printed."""
+    return await command("librarian", *args)
+
+
+async def command(program, *args):
     try:
         process = await asyncio.create_subprocess_exec(
-            "dj", *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+            program, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
         )
     except FileNotFoundError:
-        return "dj is not installed where the bot runs."
+        return f"{program} is not installed where the bot runs."
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout=600)
     except asyncio.TimeoutError:
         process.kill()
-        return "dj took too long."
+        return f"{program} took too long."
     lines = output.decode().splitlines()
     return "\n".join(line for line in lines if "deprecated" not in line).strip()
 
 
 async def pending_albums():
     try:
-        return {entry["id"]: entry for entry in json.loads(await dj("pending", "--json") or "[]")}
+        return {entry["id"]: entry for entry in json.loads(await librarian("pending", "--json") or "[]")}
     except ValueError:
         log.warning("could not read pending albums")
         return {}
@@ -128,7 +138,7 @@ def question_buttons(entry, page=0):
 
 
 def decision(entry, action, argument=None):
-    """What an answer to a question does: (message meanwhile, dj's arguments)."""
+    """What an answer to a question does: (message meanwhile, the librarian's arguments)."""
     if action == "s":
         suggestion = entry["suggestions"][int(argument)]
         return (f"Importing {folder_of(entry)} as {describe(suggestion)} ...",
@@ -299,6 +309,7 @@ class Players:
         #             "note": what dj said last, "cover": the album whose cover it shows}
         self.messages = {}
         self.uploaded = {}  # album -> Telegram's file id for its cover (or the square)
+        self.drawing = {}  # chat id -> lock: one redraw at a time
 
     async def picture(self):
         """(album, photo): the cover for what plays, as a file id once uploaded."""
@@ -321,9 +332,18 @@ class Players:
         self.messages[chat_id] = {"message": message.message_id, "showing": True, "note": None, "cover": album}
 
     async def draw(self, bot, chat_id):
+        """Redraw a player, one redraw at a time: drawing waits for the cover,
+        and an older redraw finishing last would show what played before."""
+        async with self.drawing.setdefault(chat_id, asyncio.Lock()):
+            await self.redraw(bot, chat_id)
+
+    async def redraw(self, bot, chat_id):
         player = self.messages[chat_id]
-        text = player_text(self.status, player["note"])
         album, photo = await self.picture()
+        text = player_text(self.status, player["note"])  # the latest, after waiting
+        if album != (name(self.status["album"]) if self.status and self.status["album"] else None):
+            album, photo = await self.picture()  # the music moved on meanwhile
+            text = player_text(self.status, player["note"])
         if album == player["cover"]:
             await edit(bot, chat_id, player["message"], text, PLAYER_BUTTONS)
             return
@@ -495,7 +515,7 @@ async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, "Let's see what you brought ...")
     asker.importing += 1
     try:
-        await reply(update, import_summary(await dj("import", "--json")))
+        await reply(update, import_summary(await librarian("import", "--json")))
         await asker.check(context.bot, only=update.effective_user.id)
     finally:
         asker.importing -= 1
@@ -526,7 +546,7 @@ async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     meanwhile, arguments = decision(entry, action, *rest)
     if meanwhile:
         await query.edit_message_text(meanwhile)
-    await query.edit_message_text(await dj(*arguments) or "Done.")
+    await query.edit_message_text(await librarian(*arguments) or "Done.")
 
 
 async def log_errors(update: object, context: ContextTypes.DEFAULT_TYPE):

@@ -1,13 +1,13 @@
 [project]
-name = "oldaq-music-music-library"
+name = "oldaq-music-librarian"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
-description = "Imports new music into the beets library and keeps track of albums waiting for a decision"
+description = "Keeps the music library: imports new music and asks about albums it can't place"
 requires-python = ">=3.12"
 dependencies = ["beets"]
 
 [project.scripts]
-music-library = "oldaq.music.music_library:main"
+librarian = "oldaq.music.librarian:main"
 
 [build-system]
 requires = ["hatchling"]

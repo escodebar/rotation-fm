@@ -29,10 +29,10 @@ class Incoming:
 
 
 def incoming_folders():
-    """MUSIC_LIBRARY_INCOMING: folders separated by ':'; append '=move' to move
+    """LIBRARIAN_INCOMING: folders separated by ':'; append '=move' to move
     instead of copy, e.g. '/home/me/Incoming=move:/mnt/stick'."""
     folders = []
-    for entry in os.environ.get("MUSIC_LIBRARY_INCOMING", "").split(":"):
+    for entry in os.environ.get("LIBRARIAN_INCOMING", "").split(":"):
         if not entry:
             continue
         path, _, mode = entry.partition("=")
@@ -41,10 +41,10 @@ def incoming_folders():
 
 
 def state_dir():
-    if path := os.environ.get("MUSIC_LIBRARY_STATE"):
+    if path := os.environ.get("LIBRARIAN_STATE"):
         return Path(path)
     data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data_home) / "oldaq-music" / "music-library"
+    return Path(data_home) / "rotation-fm" / "librarian"
 
 
 # --- Pending albums -------------------------------------------------------------
@@ -261,7 +261,7 @@ def resolve(pending_id, release=None, as_is=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="music-library", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog="librarian", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in (("import", "import new music from the incoming folders"),
                        ("pending", "list albums waiting for a decision")):
@@ -310,7 +310,7 @@ def main(argv=None):
     try:
         ok, message = resolve(args.id, args.release, args.as_is)
     except KeyError:
-        print(f"music-library: no pending album {args.id!r}", file=sys.stderr)
+        print(f"librarian: no pending album {args.id!r}", file=sys.stderr)
         return 1
     print(message)
     return 0 if ok else 1

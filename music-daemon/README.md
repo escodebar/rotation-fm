@@ -18,6 +18,6 @@ plays the audio, and holds the generated playlists.
 audio output. The other components reach MPD through `MPD_HOST` and
 `MPD_PORT`, like `mpc` does.
 
-Its `music_directory` is the [music library](../music-library/README.md)'s
+Its `music_directory` is the [music library](../librarian/README.md)'s
 directory, and its `playlist_directory` is where the playlist generator writes
 (`PLAYLISTS_DIR`).

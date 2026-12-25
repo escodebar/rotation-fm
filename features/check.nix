@@ -8,7 +8,7 @@
   listening-history,
   listening-tracker,
   playlist-generator,
-  music-library,
+  librarian,
   dj,
   telegram-bot,
 }: let
@@ -17,7 +17,7 @@
     listening-history
     listening-tracker
     playlist-generator
-    music-library
+    librarian
     dj
     telegram-bot
     python3.pkgs.beets

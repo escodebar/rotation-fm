@@ -45,7 +45,7 @@ Without `--shuffle`, albums are in the playlist's own order: most played
 first. With `--shuffle`, the albums are shuffled as a whole:
 tracks stay in album order. Each run shuffles anew.
 
-Albums come from the [music library](../music-library/README.md) (beets),
+Albums come from the [music library](../librarian/README.md) (beets),
 plays and skips from the [listening history](../listening-history/README.md).
 Point `PLAYLISTS_DIR` at MPD's `playlist_directory` and the playlists show up
 in every MPD client.

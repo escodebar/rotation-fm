@@ -30,10 +30,10 @@
       LISTENING_HISTORY_URL = "http://127.0.0.1:${toString cfg.listeningHistory.port}";
       LISTENING_HISTORY_DB = cfg.listeningHistory.database;
       PLAYLISTS_DIR = mpd.playlistDirectory;
-      MUSIC_LIBRARY_STATE = "${config.xdg.dataHome}/rotation-fm/music-library";
+      LIBRARIAN_STATE = "${config.xdg.dataHome}/rotation-fm/librarian";
       BEETSDIR = "${config.xdg.configHome}/beets";
     }
-    // lib.optionalAttrs (cfg.incoming != []) {MUSIC_LIBRARY_INCOMING = incoming;};
+    // lib.optionalAttrs (cfg.incoming != []) {LIBRARIAN_INCOMING = incoming;};
 
   # Runs a command with Rotation FM's configuration, including the MPD
   # password, which is read from its file at run time (never in the store).
@@ -50,6 +50,7 @@
 
   commands = {
     dj = withConfig "dj" (lib.getExe pkgSet.dj);
+    librarian = withConfig "librarian" (lib.getExe pkgSet.librarian);
     smart-playlists = withConfig "smart-playlists" (lib.getExe pkgSet.playlist-generator);
     listening-history = withConfig "rotation-fm-listening-history" (lib.getExe pkgSet.listening-history);
     listening-tracker = withConfig "rotation-fm-listening-tracker" (lib.getExe pkgSet.listening-tracker);
@@ -115,7 +116,7 @@ in {
       });
       default = [];
       example = lib.literalExpression ''[ { path = "/home/me/Incoming"; move = true; } ]'';
-      description = "Folders `dj import` looks for new music in.";
+      description = "Folders `librarian import` looks for new music in.";
     };
 
     telegramBot = {
@@ -157,7 +158,16 @@ in {
       ++ lib.optional (config.programs.beets.enable && !beetsHasMusicBrainz)
       "services.rotation-fm: programs.beets.settings.plugins replaces beets' default plugins and lacks \"musicbrainz\": imports will find no matching releases. Add it: programs.beets.settings.plugins = [\"musicbrainz\"];";
 
-    home.packages = [commands.dj commands.smart-playlists];
+    home.packages = [commands.dj commands.librarian commands.smart-playlists];
+
+    # The librarian was called music-library: keep the albums waiting for a decision.
+    home.activation.rotationFmLibrarianState = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      old="${config.xdg.dataHome}/rotation-fm/music-library"
+      new="${config.xdg.dataHome}/rotation-fm/librarian"
+      if [ -d "$old" ] && [ ! -e "$new" ]; then
+        run mv "$old" "$new"
+      fi
+    '';
 
     systemd.user.services = {
       rotation-fm-history = service "Rotation FM listening history" commands.listening-history {};

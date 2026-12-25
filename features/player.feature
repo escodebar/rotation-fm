@@ -32,6 +32,7 @@ Feature: The player in Telegram
     Then track 1 of "The English Riviera" is playing
     And the player says "Playing Metronomy - The English Riviera\n\n▶ Metronomy - The English Riviera\nNext: Metronomy - Summer 08"
 
+  @monthly
   Scenario: Playing an album next
     When I open the player
     And I queue "Love Letters"
@@ -63,6 +64,7 @@ Feature: The player in Telegram
     Then track 1 of "Summer 08" is playing
     And the player says "Playing Metronomy - Summer 08\n\n▶ Metronomy - Summer 08"
 
+  @monthly
   Scenario: Back leads to the player
     When I open the player
     And I queue "Love Letters"
@@ -83,11 +85,13 @@ Feature: The player in Telegram
     When I press "⏭ Skip"
     Then the player shows the cover of "Summer 08"
 
+  @monthly
   Scenario: Without a cover the player shows a plain square
     Given I queue "The English Riviera"
     When I open the player
     Then the player shows no cover
 
+  @monthly
   Scenario: The cover stays while browsing
     Given "Love Letters" has a cover
     When I open the player

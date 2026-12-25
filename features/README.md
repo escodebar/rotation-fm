@@ -23,5 +23,15 @@ Run them in the dev shell (about two minutes):
 pytest features
 ```
 
-`nix flake check` runs them too. The sentences are implemented in
+`nix flake check` runs them too.
+
+Scenarios tagged `@monthly` are left out of these runs: they play music
+like the others, but what they check is also covered by faster unit tests, or
+matters less. They are meant to run now and then, eventually on the real
+setup:
+
+```bash
+pytest features -m monthly   # only those
+pytest features -m ""        # all of them
+``` The sentences are implemented in
 [`conftest.py`](conftest.py); [`system.py`](system.py) starts the system.

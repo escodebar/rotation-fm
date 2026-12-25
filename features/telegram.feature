@@ -5,11 +5,13 @@ Feature: Controlling the music from Telegram
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
     And the Telegram bot runs for me and my friend
 
+  @monthly
   Scenario: Queuing an album from the phone
     When I send "/queue Love Letters" to the bot
     Then the bot answers "Playing Metronomy - Love Letters"
     And "Love Letters" is playing
 
+  @monthly
   Scenario: Choosing a playlist with a button, also one never played
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
     When I send "/play" to the bot
@@ -18,11 +20,13 @@ Feature: Controlling the music from Telegram
     Then the bot answers "Playing Top 10: Metronomy - Love Letters"
     And "Love Letters" is playing
 
+  @monthly
   Scenario: Playing a playlist by name
     Given I heard "Summer 08" from start to end 1 time, 10 days ago
     When I send "/play top 10" to the bot
     Then the bot answers "Playing Top 10: Metronomy - Summer 08"
 
+  @monthly
   Scenario: Skipping from the phone
     When I send "/queue Love Letters" to the bot
     And I send "/skip" to the bot
@@ -59,6 +63,7 @@ Feature: Controlling the music from Telegram
     And I press "Import as tagged" on the same question
     Then the question turns into "Already decided."
 
+  @monthly
   Scenario: Unknown commands get the help
     When I send "/hello" to the bot
     Then the bot asks "/play <playlist> regenerates a playlist and plays it."

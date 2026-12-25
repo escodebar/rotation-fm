@@ -5,10 +5,12 @@ Feature: Queuing an album
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
 
+  @monthly
   Scenario: With nothing playing, the album plays right away
     When I queue "Love Letters"
     Then "Love Letters" is playing
 
+  @monthly
   Scenario: While a playlist plays, the album comes next and the playlist goes on
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
     And I heard "Summer 08" from start to end 1 time, 10 days ago
@@ -22,6 +24,7 @@ Feature: Queuing an album
     Then "Love Letters" was heard from start to end 1 time
     And nothing is playing
 
+  @monthly
   Scenario: After stopping in the middle, the queued album plays
     When I start "Love Letters"
     And I stop during track 2

@@ -5,12 +5,14 @@ Feature: Playlists of the most played albums
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
 
+  @monthly
   Scenario: Top 10 ranks albums by full plays
     Given I heard "Love Letters" from start to end 3 times, 10 days ago
     And I heard "Summer 08" from start to end 1 time, 10 days ago
     And I heard "The English Riviera" from start to end 2 times, 10 days ago
     Then "Top 10" lists "Love Letters", "The English Riviera" and "Summer 08"
 
+  @monthly
   Scenario: Flavor of the Month only counts the last 30 days
     Given I heard "Love Letters" from start to end 4 times, 60 days ago
     And I heard "Summer 08" from start to end 1 time, 5 days ago

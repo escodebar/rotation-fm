@@ -157,6 +157,7 @@ sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.servi
 | `telegramBot.tokenFile`             | file with the token from @BotFather                 |
 | `telegramBot.allowedUsers`          | `[]`: Telegram user ids                             |
 | `telegramBot.allowedUsersFile`      | `null`: file with more user ids (e.g. from sops-nix) |
+| `telegramBot.volumeRange`           | `null`: the range in dB of the card's control MPD turns, for the player's volume levels (see the [bot](../telegram-bot/README.md#the-player)) |
 
 Services: `rotation-fm-history`, `rotation-fm-tracker`,
 `rotation-fm-telegram-bot`. The bot starts after `sops-nix.service`, so the

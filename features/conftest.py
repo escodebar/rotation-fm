@@ -184,6 +184,22 @@ def bot_offers(system, offered, gone):
     assert gone not in labels()
 
 
+@when(parsers.parse("I tap volume level {level:d}"))
+def tap_level(system, level):
+    system.telegram.press_data(ME, f"level:{level - 1}", system.player)
+
+
+@then(parsers.parse('the volume bar shows "{expected}"'))
+def volume_bar(system, expected):
+    from system import wait_for
+    message = system.telegram.messages[system.player]
+
+    def shown():
+        rows = message["buttons"]
+        return "".join(b["text"] for b in rows[-1]) if rows else ""
+    wait_for(lambda: shown() == expected, f"the volume bar to show {expected}; it shows {shown()}")
+
+
 @then(parsers.parse("MPD's volume is {volume:d}"))
 def mpd_volume(system, volume):
     assert int(system.mpd("status")["volume"]) == volume

@@ -137,6 +137,12 @@ in {
         example = lib.literalExpression ''config.sops.secrets."rotation-fm/telegram-users".path'';
         description = "File with more allowed user ids (separated by commas, spaces or lines), to keep them out of the configuration and the Nix store. Read at run time.";
       };
+      volumeRange = mkOption {
+        type = types.nullOr types.ints.positive;
+        default = null;
+        example = 42;
+        description = "Range in dB of the sound card's volume control that MPD turns (its ALSA mixer): the player's volume levels are then spaced evenly in dB. `amixer -c <card> sget <control>` at 0% shows it.";
+      };
     };
   };
 
@@ -186,7 +192,9 @@ in {
               "TELEGRAM_ALLOWED_USERS=${lib.concatMapStringsSep "," toString cfg.telegramBot.allowedUsers}"
             ]
             ++ lib.optional (cfg.telegramBot.allowedUsersFile != null)
-            "TELEGRAM_ALLOWED_USERS_FILE=${cfg.telegramBot.allowedUsersFile}";
+            "TELEGRAM_ALLOWED_USERS_FILE=${cfg.telegramBot.allowedUsersFile}"
+            ++ lib.optional (cfg.telegramBot.volumeRange != null)
+            "TELEGRAM_VOLUME_RANGE=${toString cfg.telegramBot.volumeRange}";
         }
       );
     };

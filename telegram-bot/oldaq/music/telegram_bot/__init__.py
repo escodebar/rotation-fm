@@ -4,6 +4,7 @@ library is the librarian's (`librarian`)."""
 import asyncio
 import json
 import logging
+import math
 import os
 import struct
 import sys
@@ -220,18 +221,41 @@ PLAYER_BUTTONS = [[
     {"text": "💿 Albums", "callback_data": "artists:0"},
     {"text": "📋 Playlists", "callback_data": "playlists"},
 ]]
-VOLUME_STEP = 5
+VOLUME_LEVELS = 8  # as many buttons as Telegram fits in a row
 
 
-def player_buttons(status):
-    """The player's buttons; the volume's only when MPD can change it."""
+def volume_levels(range_db=None, count=VOLUME_LEVELS):
+    """MPD volumes (percent) of the volume bar's levels, quietest first.
+
+    Without a range, evenly spaced in MPD's percent. With the range in dB of
+    the sound card's control that MPD turns, evenly spaced in dB: MPD's ALSA
+    mixer maps its percent onto dB like this (VolumeMapping.cxx: linear for up
+    to 24 dB, else cubic) and rounds up to the control's next step: rounding
+    the percent down keeps each level on its step, not the one above."""
+    if not range_db:
+        return [round(100 * i / (count - 1)) for i in range(count)]
+    levels = []
+    for i in range(count):
+        db = -range_db * (count - 1 - i) / (count - 1)
+        if range_db <= 24:
+            exact = 100 * (db + range_db) / range_db
+        else:
+            min_norm = 10 ** (-range_db / 60)
+            exact = 100 * (10 ** (db / 60) - min_norm) / (1 - min_norm)
+        levels.append(math.floor(exact + 1e-9))
+    return levels
+
+
+def player_buttons(status, levels=None):
+    """The player's buttons, and the volume bar when MPD can change the volume:
+    green up to the level closest to MPD's volume."""
     volume = (status or {}).get("volume")
     if volume is None:
         return PLAYER_BUTTONS
+    levels = levels or volume_levels()
+    current = min(range(len(levels)), key=lambda i: abs(levels[i] - volume))
     return PLAYER_BUTTONS + [[
-        {"text": "🔉", "callback_data": f"volume:-{VOLUME_STEP}"},
-        {"text": f"{volume}%", "callback_data": "volume:"},
-        {"text": "🔊", "callback_data": f"volume:+{VOLUME_STEP}"},
+        {"text": "🟩" if i <= current else "⬜", "callback_data": f"level:{i}"} for i in range(len(levels))
     ]]
 BACK_TO_PLAYER = {"text": "◀ Back", "callback_data": "player"}
 
@@ -330,8 +354,9 @@ async def cover_image():
 class Players:
     """The player message of each chat: a photo (the cover) with a caption."""
 
-    def __init__(self):
+    def __init__(self, levels=None):
         self.status = None
+        self.levels = levels or volume_levels()
         # chat id -> {"message": id, "showing": the player (not browsing),
         #             "note": what dj said last, "cover": the album whose cover it shows}
         self.messages = {}
@@ -354,7 +379,7 @@ class Players:
             self.status = await current_status()
         album, photo = await self.picture()
         message = await bot.send_photo(chat_id, photo, caption=player_text(self.status),
-                                       reply_markup=keyboard(player_buttons(self.status)))
+                                       reply_markup=keyboard(player_buttons(self.status, self.levels)))
         self.remember(album, message)
         self.messages[chat_id] = {"message": message.message_id, "showing": True, "note": None, "cover": album}
 
@@ -372,11 +397,11 @@ class Players:
             album, photo = await self.picture()  # the music moved on meanwhile
             text = player_text(self.status, player["note"])
         if album == player["cover"]:
-            await edit(bot, chat_id, player["message"], text, player_buttons(self.status))
+            await edit(bot, chat_id, player["message"], text, player_buttons(self.status, self.levels))
             return
         try:
             message = await bot.edit_message_media(InputMediaPhoto(photo, caption=text), chat_id=chat_id,
-                                                   message_id=player["message"], reply_markup=keyboard(player_buttons(self.status)))
+                                                   message_id=player["message"], reply_markup=keyboard(player_buttons(self.status, self.levels)))
         except BadRequest as error:
             log.warning("could not update a player: %s", error)
             return
@@ -451,11 +476,10 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if action == "player":
         await players.show(context.bot, chat_id, message_id)
-    elif action == "volume":
-        if argument:  # the middle button only shows the volume
-            await dj("volume", argument)
-            players.status = None
-            await players.show(context.bot, chat_id, message_id)
+    elif action == "level":
+        await dj("volume", str(players.levels[int(argument)]))
+        players.status = None
+        await players.show(context.bot, chat_id, message_id)
     elif action == "skip":
         players.status = None  # dj answers before the follower notices
         await players.show(context.bot, chat_id, message_id, await dj("skip"))
@@ -611,10 +635,10 @@ def read_allowed_users():
     return {int(u) for u in ids.replace(",", " ").split()}
 
 
-def build(token, allowed, api_url="https://api.telegram.org"):
+def build(token, allowed, api_url="https://api.telegram.org", volume_range=None):
     asker = Asker(sorted(allowed))
 
-    players = Players()
+    players = Players(volume_levels(volume_range))
 
     background = []
 
@@ -675,7 +699,9 @@ def main():
     allowed = read_allowed_users()
     if not allowed:
         log.warning("No allowed users: the bot only tells people their user id")
-    application = build(token, allowed, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"))
+    volume_range = os.environ.get("TELEGRAM_VOLUME_RANGE")
+    application = build(token, allowed, os.environ.get("TELEGRAM_API_URL", "https://api.telegram.org"),
+                        float(volume_range) if volume_range else None)
     # At boot the network may not be up yet: keep trying to reach Telegram.
     application.run_polling(bootstrap_retries=-1, allowed_updates=["message", "callback_query"])
     return 0

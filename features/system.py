@@ -420,6 +420,17 @@ class FakeTelegram:
         return wait_for(lambda: self.try_press(user, label, message_id),
                         f"a {label!r} button; the bot sent {self.texts(user)}")
 
+    def press_data(self, user, data, message_id):
+        """Press the button with this data: for buttons that look alike."""
+        message = self.messages[message_id]
+        wait_for(lambda: any(b["callback_data"] == data for row in message["buttons"] for b in row),
+                 f"a button {data!r}")
+        update_id = self.take_id()
+        with self.lock:
+            self.updates.append({"update_id": update_id, "callback_query": {
+                "id": str(update_id), "from": self.user(user), "chat_instance": "1",
+                "data": data, "message": self.message_object(message_id)}})
+
     def try_press(self, user, label, message_id):
         with self.lock:
             candidates = [message_id] if message_id else sorted(self.messages, reverse=True)

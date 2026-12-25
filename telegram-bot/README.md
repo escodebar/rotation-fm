@@ -15,12 +15,20 @@ playing, and buttons to control it.
 Next: Metronomy - Summer 08
 
 [ ⏭ Skip ]  [ 💿 Albums ]  [ 📋 Playlists ]
-[ 🔉 ]      [ 40% ]       [ 🔊 ]
+[🟩][🟩][🟩][🟩][⬜][⬜][⬜][⬜]
 ```
 
-🔉 and 🔊 turn the volume down and up by 5% (`dj volume -5`, `+5`); the
-middle button shows it. They only appear when MPD can change the volume: with
-`mixer_type "none"` in MPD's output, the volume is the amplifier's.
+The last row is the volume: eight levels, the quietest on the left, the
+loudest on the right. Tapping one sets it (`dj volume`); the levels up to the
+current one are green. The row only appears when MPD can change the volume:
+with `mixer_type "none"` in MPD's output, the volume is the amplifier's.
+
+The levels are spaced evenly in MPD's volume, 0% to 100%. When MPD turns the
+sound card's own control (its ALSA mixer, the default for ALSA outputs), set
+`TELEGRAM_VOLUME_RANGE` to that control's range in dB (`amixer -c <card> sget
+<control>` at 0% shows it, e.g. `-42.00dB`: 42). The levels are then spaced
+evenly in dB, which sounds like even steps, and land exactly on the control's
+own steps when it has eight of them.
 
 The player updates itself when the album changes, or when the music is
 paused, resumed or stopped (not on every track). The cover comes from MPD
@@ -114,4 +122,5 @@ allowed users can make it do anything.
 | `TELEGRAM_BOT_TOKEN_FILE`| file holding the token (or `TELEGRAM_BOT_TOKEN`) |
 | `TELEGRAM_ALLOWED_USERS` | none: user ids, separated by commas or spaces |
 | `TELEGRAM_ALLOWED_USERS_FILE` | file with more user ids, to keep them out of your configuration |
+| `TELEGRAM_VOLUME_RANGE`  | none: the range of the sound card's volume control in dB (see [the player](#the-player)) |
 | `TELEGRAM_API_URL`       | `https://api.telegram.org`                    |

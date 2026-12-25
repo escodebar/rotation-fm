@@ -358,16 +358,58 @@ def test_checking_a_broken_album_says_it_was_removed_and_why():
         "Removed Metronomy - Love Letters: 02 Track 2.flac: doesn't play to the end")
 
 
-from oldaq.music.telegram_bot import player_buttons  # noqa: E402
+from oldaq.music.telegram_bot import player_buttons, volume_levels  # noqa: E402
 
 
-def test_the_player_shows_the_volume_between_its_buttons():
+def mpd_sets_db(percent, range_db):
+    """What MPD's ALSA mixer does with a percent (VolumeMapping.cxx), on a
+    control from -range_db to 0 dB in 6 dB steps: the dB value, rounded up."""
+    import math
+    if percent >= 100:
+        return 0
+    min_norm = 10 ** (-range_db / 60)
+    db = 60 * math.log10(percent / 100 * (1 - min_norm) + min_norm)
+    return -6 * math.floor(-db / 6 + 1e-9)
+
+
+def bar(status, levels=None):
+    return "".join(b["text"] for b in player_buttons(status, levels)[1])
+
+
+def test_without_a_range_the_levels_spread_over_mpd_s_volume():
+    assert volume_levels() == [0, 14, 29, 43, 57, 71, 86, 100]
+
+
+def test_mpd_s_mapping_matches_what_the_amp_did():
+    # amixer on the maintainer's amp after dj volume 50, 30, 20 and 10.
+    assert [mpd_sets_db(p, 42) for p in (50, 30, 20, 10)] == [-12, -18, -24, -30]
+
+
+def test_with_the_amp_s_range_each_level_is_one_of_its_steps():
+    # The amp in the maintainer's setup: 0 to -42 dB in 6 dB steps (amixer).
+    levels = volume_levels(42)
+
+    assert levels == [0, 6, 14, 24, 37, 53, 74, 100]
+    assert [mpd_sets_db(p, 42) for p in levels] == [-42, -36, -30, -24, -18, -12, -6, 0]
+
+
+def test_a_narrow_range_is_spaced_linearly_like_mpd_does():
+    assert volume_levels(21) == [0, 14, 28, 42, 57, 71, 85, 100]
+
+
+def test_the_bar_is_green_up_to_the_volume():
+    status = {"state": "play", "album": None, "next": None, "volume": 53}
+
+    assert bar(status, volume_levels(42)) == "🟩🟩🟩🟩🟩🟩⬜⬜"
+
+
+def test_a_volume_between_levels_shows_the_closest():
     status = {"state": "play", "album": None, "next": None, "volume": 40}
 
-    assert labels(player_buttons(status))[3:] == ["🔉", "40%", "🔊"]
+    assert bar(status) == "🟩🟩🟩🟩⬜⬜⬜⬜"  # 43 is the closest
 
 
-def test_without_a_mixer_the_player_has_no_volume_buttons():
+def test_without_a_mixer_the_player_has_no_volume_bar():
     status = {"state": "play", "album": None, "next": None, "volume": None}
 
     assert labels(player_buttons(status)) == ["⏭ Skip", "💿 Albums", "📋 Playlists"]

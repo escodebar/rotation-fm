@@ -25,7 +25,7 @@ playlists based on that data.
 
 Ownership of music
 : If for some reason one of my albums is not available on one of the streaming
-platforms, I will be missing something. With this set of smart playlists I can
+platforms, I will be missing something. With this set of playlists I can
 determine which music is really valuable to me and use it as a filter to later
 buy it on vinyl.
 
@@ -35,12 +35,12 @@ buy it on vinyl.
  dj, telegram-bot ─────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
  or any MPD client       (mpd)              records what                   │
                             ▲               you play                       │
-                            └──── playlist-generator ◀─────────────────────┘
+                            └──── curator ◀────────────────────────────────┘
                                   creates playlists
 ```
 
 Any MPD client can play the music (`mpc`, ncmpcpp, a phone app): what's played
-is recorded at MPD, not in the client, and the smart playlists show up in every
+is recorded at MPD, not in the client, and the playlists show up in every
 client as MPD playlists. [dj](dj/README.md) plays them album by album from the
 command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 
@@ -76,7 +76,7 @@ dj queue "Some Album" # play an album after the current one
 librarian import      # "look, I brought you this": import new music
 ```
 
-See [dj](dj/README.md) and the [librarian](librarian/README.md); `smart-playlists` regenerates playlists
+See [dj](dj/README.md) and the [librarian](librarian/README.md); `curator` regenerates playlists
 without playing them. To do the same from your phone, run the
 [Telegram bot](telegram-bot/README.md).
 

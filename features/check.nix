@@ -7,7 +7,7 @@
   lib,
   listening-history,
   listening-tracker,
-  playlist-generator,
+  curator,
   librarian,
   dj,
   telegram-bot,
@@ -16,7 +16,7 @@
   path = lib.makeBinPath [
     listening-history
     listening-tracker
-    playlist-generator
+    curator
     librarian
     dj
     telegram-bot

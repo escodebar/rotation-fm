@@ -1,4 +1,4 @@
-"""dj: play the smart playlists album by album through MPD."""
+"""dj: play the playlists album by album through MPD."""
 
 import argparse
 import json
@@ -86,8 +86,8 @@ def current_album_end(client, state=None):
 
 
 def generate(client, name, shuffle=False):
-    """Regenerate a smart playlist; return its name as MPD knows it."""
-    command = ["smart-playlists", name] + (["--shuffle"] if shuffle else [])
+    """Regenerate a playlist; return its name as MPD knows it."""
+    command = ["curator", name] + (["--shuffle"] if shuffle else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode != 0:
         sys.exit(1)
     matches = [p["playlist"] for p in client.listplaylists() if simple(p["playlist"]) == simple(name)]
@@ -203,8 +203,8 @@ def cover(client):
 
 
 def playlists():
-    """The smart playlists, also those never generated (MPD doesn't know them yet)."""
-    result = subprocess.run(["smart-playlists", "--list"])
+    """The playlists, also those never generated (MPD doesn't know them yet)."""
+    result = subprocess.run(["curator", "--list"])
     if result.returncode != 0:
         sys.exit(result.returncode)
 
@@ -256,12 +256,12 @@ def queue(client, name, artist=None, now=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="dj", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    play_parser = commands.add_parser("play", help="regenerate a smart playlist and play it")
+    play_parser = commands.add_parser("play", help="regenerate a playlist and play it")
     play_parser.add_argument("playlist", help="e.g. top-10 or 'Flavor of the Month'")
     play_parser.add_argument("--shuffle", action="store_true", help="shuffle the albums")
     commands.add_parser("skip", help="skip to the next album")
     commands.add_parser("playlists", help="list the playlists MPD knows")
-    show_parser = commands.add_parser("show", help="regenerate a smart playlist and list its albums")
+    show_parser = commands.add_parser("show", help="regenerate a playlist and list its albums")
     show_parser.add_argument("playlist")
     show_parser.add_argument("--json", action="store_true")
     albums_parser = commands.add_parser("albums", help="list every album in the library")

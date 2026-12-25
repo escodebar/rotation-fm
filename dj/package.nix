@@ -3,7 +3,7 @@
   python3Packages,
   mpd,
   flac,
-  playlist-generator,
+  curator,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-dj";
@@ -18,15 +18,15 @@ python3Packages.buildPythonApplication {
   build-system = [python3Packages.hatchling];
   dependencies = [python3Packages.python-mpd2];
 
-  # dj runs smart-playlists.
-  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [playlist-generator])];
+  # dj runs curator.
+  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [curator])];
 
   pythonImportsCheck = ["oldaq.music.dj"];
   # The tests run dj against a real MPD with tiny albums made with flac.
   nativeCheckInputs = [python3Packages.pytestCheckHook mpd flac];
 
   meta = {
-    description = "Plays the smart playlists album by album through MPD";
+    description = "Plays the playlists album by album through MPD";
     license = lib.licenses.gpl3Plus;
     mainProgram = "dj";
   };

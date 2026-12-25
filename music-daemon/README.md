@@ -8,7 +8,7 @@ plays the audio, and holds the generated playlists.
 - **Playback:** every client (`mpc`, ncmpcpp, phone apps) only remote-controls
   MPD, so recording playback at the server catches everything, whichever
   client is used.
-- **Playlists:** the [playlist generator](../playlist-generator/README.md)
+- **Playlists:** the [curator](../curator/README.md)
   writes `.m3u` files into MPD's `playlist_directory`, so they appear in every
   client.
 
@@ -19,5 +19,5 @@ audio output. The other components reach MPD through `MPD_HOST` and
 `MPD_PORT`, like `mpc` does.
 
 Its `music_directory` is the [music library](../librarian/README.md)'s
-directory, and its `playlist_directory` is where the playlist generator writes
+directory, and its `playlist_directory` is where the curator writes
 (`PLAYLISTS_DIR`).

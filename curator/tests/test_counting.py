@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from oldaq.music.playlist_generator import Album, count_plays_and_skips
+from oldaq.music.curator import Album, count_plays_and_skips
 
 
 @pytest.fixture

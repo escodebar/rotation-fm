@@ -1,6 +1,7 @@
-# Playlists
+# Curator
 
-`smart-playlists [<name>]` builds the smart playlists from the recorded
+The curator decides what's worth hearing. `curator [<name>]` builds the
+playlists from the recorded
 [listening history](../listening-history/README.md) and saves them in
 `$PLAYLISTS_DIR` as `.m3u` files (one per playlist, absolute paths), where
 every client can play them. Running it again replaces
@@ -35,10 +36,10 @@ Top 250
 ## Running it
 
 ```bash
-smart-playlists            # all playlists
-smart-playlists top-10 -v       # one playlist, listing its albums
-smart-playlists --shuffle  # albums in random order
-smart-playlists --list     # the names of the playlists, one per line
+curator            # all playlists
+curator top-10 -v       # one playlist, listing its albums
+curator --shuffle  # albums in random order
+curator --list     # the names of the playlists, one per line
 ```
 
 Without `--shuffle`, albums are in the playlist's own order: most played

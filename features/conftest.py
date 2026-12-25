@@ -49,7 +49,7 @@ def heard_before(system, album, times, days):
 
 @given("the playlists are up to date")
 def playlists_up_to_date(system):
-    assert system.run("smart-playlists").returncode == 0, system.output
+    assert system.run("curator").returncode == 0, system.output
 
 
 @given(parsers.parse('"{album}" by {artist} is in the incoming folder'))

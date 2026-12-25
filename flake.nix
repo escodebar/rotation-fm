@@ -24,10 +24,10 @@
         packages = rec {
           listening-history = pkgs.callPackage ./listening-history/package.nix {};
           listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
-          playlist-generator = pkgs.callPackage ./playlist-generator/package.nix {};
+          curator = pkgs.callPackage ./curator/package.nix {};
           librarian = pkgs.callPackage ./librarian/package.nix {};
           dj = pkgs.callPackage ./dj/package.nix {
-            inherit playlist-generator;
+            inherit curator;
           };
           telegram-bot = pkgs.callPackage ./telegram-bot/package.nix {inherit dj librarian;};
         };
@@ -36,7 +36,7 @@
         checks =
           config.packages
           // {
-            features = pkgs.callPackage ./features/check.nix {inherit (config.packages) listening-history listening-tracker playlist-generator librarian dj telegram-bot;};
+            features = pkgs.callPackage ./features/check.nix {inherit (config.packages) listening-history listening-tracker curator librarian dj telegram-bot;};
           };
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};

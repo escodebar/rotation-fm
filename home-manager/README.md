@@ -2,7 +2,7 @@
 
 Runs Rotation FM for your user: the listening history, the listening tracker
 and (optionally) the Telegram bot as user services, and the `dj` and
-`smart-playlists` commands. It reads MPD's and beets' configuration and makes
+`curator` commands. It reads MPD's and beets' configuration and makes
 no decisions about them: you configure `services.mpd` and `programs.beets`
 yourself.
 

@@ -5,7 +5,7 @@ The dj plays the library; the librarian keeps it.
 **The library** is the music: the music directory, one folder per album, and
 [beets](https://beets.io)' database of what's in it (tagged from
 MusicBrainz). MPD indexes the same directory to play it, and the
-[playlist generator](../playlist-generator/README.md) reads albums from beets'
+[curator](../curator/README.md) reads albums from beets'
 database. They only read the library.
 
 **The librarian** (`librarian`) is the one that changes it: it brings new music

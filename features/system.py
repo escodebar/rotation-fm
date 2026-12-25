@@ -1,7 +1,7 @@
 """The whole of Rotation FM, started fresh for each scenario.
 
 Real MPD (silent output), listening history, listening tracker, beets,
-smart-playlists and dj; the Telegram bot against a stand-in Telegram server.
+curator and dj; the Telegram bot against a stand-in Telegram server.
 Tracks really play, so the tracker counts real listening time; they are
 short to keep the scenarios quick.
 """
@@ -254,7 +254,7 @@ audio_output {{
 
     def playlist(self, name):
         """The albums of a freshly generated playlist, in order."""
-        result = self.run("smart-playlists", name)
+        result = self.run("curator", name)
         assert result.returncode == 0, self.output
         path = self.playlists / f"{name}.m3u"
         albums = []

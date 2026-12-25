@@ -51,7 +51,7 @@
   commands = {
     dj = withConfig "dj" (lib.getExe pkgSet.dj);
     librarian = withConfig "librarian" (lib.getExe pkgSet.librarian);
-    smart-playlists = withConfig "smart-playlists" (lib.getExe pkgSet.playlist-generator);
+    curator = withConfig "curator" (lib.getExe pkgSet.curator);
     listening-history = withConfig "rotation-fm-listening-history" (lib.getExe pkgSet.listening-history);
     listening-tracker = withConfig "rotation-fm-listening-tracker" (lib.getExe pkgSet.listening-tracker);
     telegram-bot = withConfig "rotation-fm-telegram-bot" (lib.getExe pkgSet.telegram-bot);
@@ -164,7 +164,7 @@ in {
       ++ lib.optional (config.programs.beets.enable && !beetsHasMusicBrainz)
       "services.rotation-fm: programs.beets.settings.plugins replaces beets' default plugins and lacks \"musicbrainz\": imports will find no matching releases. Add it: programs.beets.settings.plugins = [\"musicbrainz\"];";
 
-    home.packages = [commands.dj commands.librarian commands.smart-playlists];
+    home.packages = [commands.dj commands.librarian commands.curator];
 
     # The librarian was called music-library: keep the albums waiting for a decision.
     home.activation.rotationFmLibrarianState = lib.hm.dag.entryAfter ["writeBoundary"] ''

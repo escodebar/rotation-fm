@@ -2,7 +2,7 @@
 
 An album filtering system for an MPD music setup: it records what is listened
 to and generates album playlists from it. See `README.md` for the intent, and
-`playlist-generator/README.md` for the definitions and the list of playlists.
+`curator/README.md` for the definitions and the list of playlists.
 
 The name is `rotation-fm` wherever a machine-readable name is needed (Nix
 options and flake outputs, service names). The Python namespace stays
@@ -33,18 +33,18 @@ Decisions so far:
 
 - Playback is recorded at the server (MPD), never in a client.
 - The listening-history stores raw track events; album plays and skips are
-  derived at query time from the definitions in `playlist-generator/README.md`.
+  derived at query time from the definitions in `curator/README.md`.
 - Components talk through MPD, the beets library and the listening history's
   HTTP API; how the history stores events is an implementation detail.
 - Playlists are written as `.m3u` files with absolute paths.
 - The library (the music directory and beets' database) is data; the
   librarian is the only component that changes it. The others only read it:
-  dj through MPD, the playlist generator through beets' database. dj plays,
+  dj through MPD, the curator through beets' database. dj plays,
   it doesn't import.
 
 This is a monorepo of subsystems. Each component folder is its own Python
 project (`pyproject.toml`) holding its docs and code, in the `oldaq.music`
-namespace: e.g. `playlist-generator/oldaq/music/playlist_generator/`. Don't add
+namespace: e.g. `curator/oldaq/music/curator/`. Don't add
 `__init__.py` to `oldaq/` or `oldaq/music/` (implicit namespace packages).
 Each component also has a `package.nix`, exposed by the flake.
 `home-manager/` holds the module that deploys everything for a user; it only
@@ -55,4 +55,4 @@ reads MPD's and beets' configuration, it doesn't set them.
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
 `PYTHONPATH` and provides the `listening-history`, `listening-tracker`,
-`smart-playlists`, `librarian`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.
+`curator`, `librarian`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.

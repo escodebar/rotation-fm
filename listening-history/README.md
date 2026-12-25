@@ -1,7 +1,7 @@
 # Listening History
 
 This is a database containing the listening history. It stores all the
-necessary events to create the smart playlists.
+necessary events to create the playlists.
 
 The other components only talk to it through its HTTP API; how the events are
 stored is an implementation detail.

@@ -1,4 +1,4 @@
-"""Playlist Generator: builds the smart playlists from the listening history
+"""Curator: builds the playlists from the listening history
 and the music library, and writes them as m3u files."""
 
 from dataclasses import dataclass, field
@@ -152,8 +152,8 @@ def write_m3u(directory, name, albums):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="smart-playlists",
-        description="Write the smart playlists as m3u files to $PLAYLISTS_DIR.",
+        prog="curator",
+        description="Write the playlists as m3u files to $PLAYLISTS_DIR.",
     )
     parser.add_argument("name", nargs="?", help="only this playlist (default: all)")
     parser.add_argument(

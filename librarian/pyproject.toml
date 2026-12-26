@@ -4,7 +4,7 @@ license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Keeps the music library: imports new music and asks about albums it can't place"
 requires-python = ">=3.12"
-dependencies = ["beets"]
+dependencies = ["beets", "oldaq-music-events"]
 
 [project.scripts]
 librarian = "oldaq.music.librarian:main"

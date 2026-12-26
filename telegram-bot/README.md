@@ -111,9 +111,10 @@ The commands do the same without the player, for when you know what you want.
 | `/guests`            | lists the guests, to remove them (admins)                |
 | `/start`             | shows the player                                         |
 
-The bot replies with what dj printed. When it runs dj, it tells dj who's
-acting (`DJ_WHO=telegram:<id>`, their name, `DJ_VIA=telegram`), so dj's
-[events](../dj/README.md#what-it-records) say who played or skipped what.
+The bot replies with what dj printed. When it runs dj or the librarian, it
+tells them who's acting (`DJ_WHO=telegram:<id>`, their name, `DJ_VIA=telegram`;
+the same with `LIBRARIAN_`), so their [events](../events/README.md) say who
+played, skipped or imported what.
 
 ## What it records
 

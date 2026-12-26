@@ -68,12 +68,32 @@ why, track by track. With `--json`, `check` prints
 `import --json` adds the same `removed` list, and `resolve` says so instead of
 "Imported".
 
+## What it records
+
+The librarian keeps its own log of what happens to the library (see
+[events](../events/README.md)), one event per album:
+
+| Event            | Details                                                    |
+|------------------|------------------------------------------------------------|
+| `imported`       | the album (artist, title, MusicBrainz album id, its folder in the library), the incoming folder it came from, and how: `matched` (beets was confident), `as tagged`, or `chosen release` (with the release id) |
+| `put on hold`    | an album beets couldn't place: the incoming folder, how many tracks, what the tags say, how many suggestions |
+| `left out`       | a held album someone skipped: the incoming folder          |
+| `already there`  | an incoming album already in the library: the incoming folder |
+| `removed`        | the album, each problem, and `after import` or `on request` |
+| `checked`        | an album someone asked to check: `sound`, or the problems (a `removed` follows) |
+| `import failed`  | an incoming folder beets couldn't import, and its error    |
+
+The result is `done`, or what went wrong. `pending` records nothing. Each
+event says who: the user running it, or who the Telegram bot passes on
+(`LIBRARIAN_WHO`, `LIBRARIAN_WHO_NAME`, `LIBRARIAN_VIA`).
+
 ## Configuration
 
 | Environment variable     | Meaning                                                    |
 |--------------------------|------------------------------------------------------------|
 | `LIBRARIAN_INCOMING`     | Incoming folders separated by `:`; append `=move` to move the files into the library instead of copying them, e.g. `~/Incoming=move:/mnt/music` |
-| `LIBRARIAN_STATE`        | Where pending albums are kept (default `~/.local/share/rotation-fm/librarian`) |
+| `LIBRARIAN_STATE`        | Where pending albums and the events are kept (default `~/.local/share/rotation-fm/librarian`) |
+| `LIBRARIAN_EVENTS`       | on; `off` records nothing                                  |
 | `BEETSDIR`               | beets' own configuration folder (default `~/.config/beets`) |
 
 ## Setup

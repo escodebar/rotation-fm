@@ -3,6 +3,7 @@
   python3Packages,
   flac,
   ffmpeg-headless,
+  events,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-librarian";
@@ -15,7 +16,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.beets];
+  dependencies = [python3Packages.beets events];
 
   # Changes to the library go through the beets command line, of the same
   # beets; flac and ffmpeg check that tracks play to the end.

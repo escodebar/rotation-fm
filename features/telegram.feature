@@ -46,6 +46,7 @@ Feature: Controlling the music from Telegram
     And the bot asks "I can't place this one: Night Thoughts"
     When I press "Import as tagged"
     Then the question turns into "Imported Suede - Night Thoughts"
+    And the librarian recorded "put on hold", then "imported", done by me through Telegram
     When I send "/queue Night Thoughts" to the bot
     Then "Night Thoughts" is playing
 

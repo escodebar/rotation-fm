@@ -351,11 +351,12 @@ def bot_answers_stranger(system, text):
     system.telegram.wait_for_reply(STRANGER, text)
 
 
-@then(parsers.re(r'dj recorded (?P<kinds>.+), done by me through Telegram'))
-def dj_recorded(system, kinds):
+@then(parsers.re(r'(?P<app>dj|the librarian) recorded (?P<kinds>.+), done by me through Telegram'))
+def app_recorded(system, app, kinds):
     import sqlite3
     from system import wait_for
-    path = system.root / "home" / ".local/share/rotation-fm/dj/events.sqlite"
+    path = (system.root / "home" / ".local/share/rotation-fm/dj/events.sqlite" if app == "dj"
+            else system.root / "librarian" / "events.sqlite")
     expected = titles(kinds)
 
     def events():

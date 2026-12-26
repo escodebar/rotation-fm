@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 
+from oldaq.music.events import Events
+
 
 # --- Configuration ------------------------------------------------------------
 
@@ -225,16 +227,46 @@ def name_of(album):
     return f"{album.albumartist} - {album.album}"
 
 
-def check(library, albums):
+# --- What it records ------------------------------------------------------------
+
+_events = {}
+
+
+def record(kind, result="done", **details):
+    """Add to the librarian's events, in its state folder (never in the way)."""
+    names = ("LIBRARIAN_EVENTS", "LIBRARIAN_WHO", "LIBRARIAN_WHO_NAME", "LIBRARIAN_VIA")
+    key = (str(state_dir()), *(os.environ.get(n) for n in names))
+    if key not in _events:  # one per setting, so it warns once
+        _events[key] = Events("librarian", environ={**os.environ, "LIBRARIAN_STATE": str(state_dir())})
+    _events[key].record(kind, result, **details)
+
+
+def identity(album):
+    """An album, for the events: matched across databases later."""
+    return {"artist": album.albumartist, "album": album.album,
+            "musicbrainz_albumid": album.mb_albumid or None, "folder": os.fsdecode(album.path)}
+
+
+def record_imported(library, ids, source, how, **more):
+    for album in library.albums():
+        if album.id in ids:
+            record("imported", album=identity(album), source=str(source), how=how, **more)
+
+
+def check(library, albums, when="after import"):
     """Check albums; remove the broken ones and delete their files. Returns
     [{"album", "problems"}] for those removed."""
     removed = []
     for album in albums:
         found = problems(album)
+        about = identity(album)
+        if when == "on request":
+            record("checked", album=about, found=found or "sound")
         if found:
             subprocess.run(["beet", "remove", "--delete", "--force", "--album", f"id:{album.id}"],
                            capture_output=True, text=True, check=True)
             removed.append({"album": name_of(album), "problems": found})
+            record("removed", album=about, problems=found, when=when)
     return removed
 
 
@@ -274,12 +306,15 @@ def import_new():
     for incoming in incoming_folders():
         if not incoming.path.is_dir():
             errors.append(f"{incoming.path} does not exist")
+            record("import failed", errors[-1], folder=str(incoming.path))
             continue
+        before_this = album_ids(open_library())
         with tempfile.NamedTemporaryFile("r", suffix=".log") as log:
             mode = ["-m"] if incoming.move else ["-c", "-M"]
             result = beet_import("-q", "-i", "-l", log.name, *mode, str(incoming.path))
             if result.returncode != 0:
                 errors.append(result.stderr.strip() or f"beet import failed for {incoming.path}")
+                record("import failed", errors[-1], folder=str(incoming.path))
             for line in log.read().splitlines():
                 action, _, paths = line.partition(" ")
                 # One line per album; several paths are separated by "; ".
@@ -287,6 +322,9 @@ def import_new():
                     skipped.append(paths.split("; ")[0])
                 elif action.startswith("duplicate") and paths:
                     duplicates.append(paths.split("; ")[0])
+                    record("already there", folder=duplicates[-1])
+        now_there = open_library()
+        record_imported(now_there, album_ids(now_there) - before_this, incoming.path, "matched")
 
     library = open_library()
     new_ids = album_ids(library) - before
@@ -300,6 +338,8 @@ def import_new():
             entry = Pending(Pending.id_for(path), path, tracks, tagged_as, suggestions)
             if entry.id not in pending:
                 new.append(entry)
+                record("put on hold", folder=path, tracks=tracks, tagged_as=tagged_as,
+                       suggestions=len(suggestions))
             pending[entry.id] = entry
         save_pending(pending)
     return imported, new, duplicates, errors, removed
@@ -326,6 +366,8 @@ def resolve(pending_id, release=None, as_is=False):
             duplicate = any(line.startswith("duplicate") for line in log.read().splitlines())
         library = open_library()
         new_ids = album_ids(library) - before
+        record_imported(library, new_ids, entry.path, "as tagged" if as_is else "chosen release",
+                        **({} if as_is else {"release": release}))
         removed = check(library, [a for a in library.albums() if a.id in new_ids])
         imported = album_names(library, new_ids)
         if removed:
@@ -335,14 +377,18 @@ def resolve(pending_id, release=None, as_is=False):
         if not imported and duplicate:
             del pending[pending_id]
             save_pending(pending)
+            record("already there", folder=entry.path)
             return False, f"{entry.path} is already in the library; it stays in the incoming folder."
         if not imported:
             output = (result.stderr + result.stdout).splitlines()
             detail = [line for line in output if line.strip() and "deprecated" not in line][-1:]
-            return False, f"Could not import {entry.path}" + (f": {detail[0]}" if detail else ".")
+            message = f"Could not import {entry.path}" + (f": {detail[0]}" if detail else ".")
+            record("import failed", message, folder=entry.path)
+            return False, message
         message = f"Imported {', '.join(imported)}"
     else:
         message = f"Skipped {entry.path}; it stays in the incoming folder."
+        record("left out", folder=entry.path)
     del pending[pending_id]
     save_pending(pending)
     return True, message
@@ -373,8 +419,9 @@ def main(argv=None):
             albums = find_albums(library, args.album, args.artist)
         except LookupError as error:
             print(f"librarian: {error}", file=sys.stderr)
+            record("checked", str(error), asked=args.album, artist=args.artist)
             return 1
-        removed = check(library, albums)
+        removed = check(library, albums, when="on request")
         if args.json:
             print(json.dumps({"checked": len(albums), "removed": removed}))
         elif removed:

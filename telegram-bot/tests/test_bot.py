@@ -586,6 +586,7 @@ def test_dj_is_told_who_is_acting_through_telegram():
     env = acting(user)
 
     assert (env["DJ_WHO"], env["DJ_WHO_NAME"], env["DJ_VIA"]) == ("telegram:222", "Ana (@ana)", "telegram")
+    assert (env["LIBRARIAN_WHO"], env["LIBRARIAN_VIA"]) == ("telegram:222", "telegram")
     assert env["PATH"]  # and everything else dj needs
 
 

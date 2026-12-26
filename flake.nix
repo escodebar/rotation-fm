@@ -25,8 +25,8 @@
           listening-history = pkgs.callPackage ./listening-history/package.nix {};
           listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
           curator = pkgs.callPackage ./curator/package.nix {};
-          librarian = pkgs.callPackage ./librarian/package.nix {};
           events = pkgs.callPackage ./events/package.nix {};
+          librarian = pkgs.callPackage ./librarian/package.nix {inherit events;};
           dj = pkgs.callPackage ./dj/package.nix {
             inherit curator events;
           };

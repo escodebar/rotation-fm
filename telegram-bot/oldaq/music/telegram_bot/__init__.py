@@ -61,13 +61,14 @@ async def dj(*args):
 
 
 def acting(user):
-    """dj's environment when it acts for someone: who, for its events."""
-    return {**os.environ, "DJ_WHO": f"telegram:{user.id}", "DJ_WHO_NAME": display_name(user), "DJ_VIA": "telegram"}
+    """dj's and the librarian's environment when they act for someone: who, for their events."""
+    who = {"WHO": f"telegram:{user.id}", "WHO_NAME": display_name(user), "VIA": "telegram"}
+    return {**os.environ, **{f"{app}_{k}": v for app in ("DJ", "LIBRARIAN") for k, v in who.items()}}
 
 
-async def librarian(*args):
-    """Run the librarian and return what it printed."""
-    return await command("librarian", *args)
+async def librarian(*args, user=None):
+    """Run the librarian and return what it printed; for someone, it's told who."""
+    return await command("librarian", *args, env=acting(user) if user else None)
 
 
 async def command(program, *args, env=None):
@@ -565,7 +566,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif action == "check":
             album = albums[index]
             await edit(context.bot, chat_id, message_id, f"Checking {name(album)} ...", [])
-            output = await librarian("check", album["album"], "--artist", album["artist"], "--json")
+            output = await librarian("check", album["album"], "--artist", album["artist"], "--json", user=user)
             record(context, user, "checked", album=album, report=output)
             context.chat_data.pop("albums", None)  # it may be gone from the library now
             players.status = None
@@ -838,7 +839,7 @@ async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, "Let's see what you brought ...")
     asker.importing += 1
     try:
-        report = await librarian("import", "--json")
+        report = await librarian("import", "--json", user=update.effective_user)
         record(context, update.effective_user, "imported", report=report)
         await reply(update, import_summary(report))
         await asker.check(context.bot, only=update.effective_user.id)
@@ -871,7 +872,7 @@ async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     meanwhile, arguments = decision(entry, action, *rest)
     if meanwhile:
         await query.edit_message_text(meanwhile)
-    answer = await librarian(*arguments) or "Done."
+    answer = await librarian(*arguments, user=update.effective_user) or "Done."
     record(context, update.effective_user, "answered", folder=entry.get("path"), tagged_as=entry.get("tagged_as"),
            decision=arguments[1:], answer=answer)
     await query.edit_message_text(answer)

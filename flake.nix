@@ -26,8 +26,9 @@
           listening-tracker = pkgs.callPackage ./listening-tracker/package.nix {};
           curator = pkgs.callPackage ./curator/package.nix {};
           librarian = pkgs.callPackage ./librarian/package.nix {};
+          events = pkgs.callPackage ./events/package.nix {};
           dj = pkgs.callPackage ./dj/package.nix {
-            inherit curator;
+            inherit curator events;
           };
           telegram-bot = pkgs.callPackage ./telegram-bot/package.nix {inherit dj librarian;};
         };

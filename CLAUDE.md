@@ -37,6 +37,11 @@ Decisions so far:
 - Components talk through MPD, the beets library and the listening history's
   HTTP API; how the history stores events is an implementation detail.
 - Playlists are written as `.m3u` files with absolute paths.
+- Each application keeps its own database of events, only ever added to
+  (`events/` holds the shared code, not a shared database). Recording is
+  optional: an application works the same when its database can't be
+  written. Events record who acted, through what, and whether it worked;
+  several applications recording the same action is fine, it's a check.
 - The library (the music directory and beets' database) is data; the
   librarian is the only component that changes it. The others only read it:
   dj through MPD, the curator through beets' database. dj plays,

@@ -4,6 +4,7 @@
   mpd,
   flac,
   curator,
+  events,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-dj";
@@ -16,7 +17,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.python-mpd2];
+  dependencies = [python3Packages.python-mpd2 events];
 
   # dj runs curator.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [curator])];

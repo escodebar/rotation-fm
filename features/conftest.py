@@ -351,6 +351,25 @@ def bot_answers_stranger(system, text):
     system.telegram.wait_for_reply(STRANGER, text)
 
 
+@then(parsers.re(r'dj recorded (?P<kinds>.+), done by me through Telegram'))
+def dj_recorded(system, kinds):
+    import sqlite3
+    from system import wait_for
+    path = system.root / "home" / ".local/share/rotation-fm/dj/events.sqlite"
+    expected = titles(kinds)
+
+    def events():
+        if not path.exists():
+            return []
+        database = sqlite3.connect(path)
+        try:
+            return database.execute("select kind, result, who, via from events order by id").fetchall()
+        finally:
+            database.close()
+    wait_for(lambda: len(events()) >= len(expected), f"dj to record {expected}; it recorded {events()}")
+    assert events() == [(kind, "done", f"telegram:{ME}", "telegram") for kind in expected]
+
+
 @then(parsers.parse('the bot tells my friend "{text}"'))
 def bot_tells_friend(system, text):
     system.telegram.wait_for_reply(FRIEND, text)

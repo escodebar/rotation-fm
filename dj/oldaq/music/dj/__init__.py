@@ -9,6 +9,8 @@ import sys
 
 import mpd
 
+from oldaq.music.events import Events
+
 
 def first(value):
     """MPD returns a list for tags with several values."""
@@ -34,6 +36,14 @@ def album_name(song):
 
 def described(song):
     return {"artist": artist_of(song), "album": first(song.get("album"))}
+
+
+def identity(song):
+    """An album, for the events: matched across databases later."""
+    if not song:
+        return None
+    return {**described(song), "musicbrainz_albumid": first(song.get("musicbrainz_albumid")) or None,
+            "file": song.get("file")}
 
 
 def albums_in(songs):
@@ -97,17 +107,23 @@ def generate(client, name, shuffle=False):
     return matches[0]
 
 
-def play(client, name, shuffle):
+def play(client, name, shuffle, details=None):
+    details = {} if details is None else details
     playlist = generate(client, name, shuffle)
+    details["playlist"] = playlist
     client.clear()
     client.load(playlist)
     if client.status().get("playlistlength", "0") == "0":
+        details["albums"] = 0
         print(f"{playlist} is empty.")
-        return
+        return "empty"
     client.random(0)  # albums are listened to in order
     client.single(0)
     client.play(0)
+    details["albums"] = len(albums_in(client.playlistinfo()))
+    details["first"] = identity(client.currentsong())
     print(f"Playing {playlist}: {album_name(client.currentsong())}")
+    return "done"
 
 
 def show(client, name, as_json=False):
@@ -147,9 +163,11 @@ def status(client):
             "next": described(queue[end]) if end < len(queue) else None, "volume": volume}
 
 
-def volume(client, change=None):
+def volume(client, change=None, details=None):
     """Print MPD's volume; "+5" or "-5" changes it, "30" sets it."""
+    details = {} if details is None else details
     current = volume_of(client.status())
+    details["from"] = current
     if current is None:
         sys.exit('dj: MPD has no volume control (mixer_type "none"): turn the amplifier')
     if change:
@@ -160,7 +178,9 @@ def volume(client, change=None):
         target = current + amount if change[0] in "+-" else amount
         current = max(0, min(100, target))
         client.setvol(current)
+        details["to"] = current
     print(f"Volume {current}%")
+    return "done"
 
 
 def status_text(current):
@@ -209,19 +229,23 @@ def playlists():
         sys.exit(result.returncode)
 
 
-def skip(client):
+def skip(client, details=None):
+    details = {} if details is None else details
     end = current_album_end(client)
     if end is None:
         sys.exit("dj: nothing is playing")
+    details["skipped"], details["next"] = identity(client.currentsong()), None
     if end >= int(client.status()["playlistlength"]):
         client.stop()
         print("That was the last album.")
-        return
+        return "done"
     client.play(end)
+    details["next"] = identity(client.currentsong())
     print(f"Playing {album_name(client.currentsong())}")
+    return "done"
 
 
-def queue(client, name, artist=None, now=False):
+def queue(client, name, artist=None, now=False, details=None):
     songs = client.search("album", name)
     if artist:
         songs = [s for s in songs if simple(artist_of(s)) == simple(artist)]
@@ -237,6 +261,8 @@ def queue(client, name, artist=None, now=False):
         sys.exit(f"dj: {name!r} matches several albums:\n  " + "\n  ".join(names))
     tracks = next(iter(albums.values()))
     tracks.sort(key=lambda s: (number(s.get("disc", "0")), number(s.get("track", "0")), s["file"]))
+    if details is not None:
+        details["album"] = identity(tracks[0])
 
     end = current_album_end(client)
     if end is None:
@@ -251,6 +277,7 @@ def queue(client, name, artist=None, now=False):
         print(f"Playing {album_name(tracks[0])}")
     else:
         print(f"Up next: {album_name(tracks[0])}")
+    return "done"
 
 
 def main(argv=None):
@@ -281,26 +308,61 @@ def main(argv=None):
     if args.command == "playlists":
         return playlists()
 
+    recorded = RECORDED.get(args.command)
+    if args.command == "volume" and not args.change:
+        recorded = None  # only shows it
+    if recorded:
+        return record(recorded, args)
+
     client = connect()
-    if args.command == "play":
-        play(client, args.playlist, args.shuffle)
-    elif args.command == "show":
+    if args.command == "show":
         show(client, args.playlist, args.json)
     elif args.command == "albums":
         albums(client, args.json)
     elif args.command == "cover":
         cover(client)
     elif args.command == "volume":
-        volume(client, args.change)
+        volume(client)
     elif args.command == "status":
         try:
             print_status(client, args.json, args.follow)
         except KeyboardInterrupt:
             pass
-    elif args.command == "skip":
-        skip(client)
+    return 0
+
+
+RECORDED = {"play": "played", "queue": "queued", "skip": "skipped", "volume": "set volume"}
+
+
+def record(kind, args):
+    """Do what was asked, and add it to dj's events: done, or what went wrong."""
+    events = Events("dj")
+    if kind == "played":
+        details = {"playlist": args.playlist, "shuffled": args.shuffle}
+    elif kind == "queued":
+        details = {"asked": args.album, "artist": args.artist, "when": "now" if args.now else "next"}
+    elif kind == "set volume":
+        details = {"change": args.change}
     else:
-        queue(client, args.album, args.artist, args.now)
+        details = {}
+    try:
+        client = connect()
+        if kind == "played":
+            result = play(client, args.playlist, args.shuffle, details)
+        elif kind == "queued":
+            result = queue(client, args.album, args.artist, args.now, details)
+        elif kind == "set volume":
+            result = volume(client, args.change, details)
+        else:
+            result = skip(client, details)
+    except SystemExit as stop:
+        message = stop.code if isinstance(stop.code, str) else f"exit status {stop.code}"
+        events.record(kind, message.removeprefix("dj: "), **details)
+        raise
+    except Exception as error:
+        events.record(kind, f"{type(error).__name__}: {error}", **details)
+        raise
+    events.record(kind, result, **details)
     return 0
 
 

@@ -4,7 +4,7 @@ license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Plays the playlists album by album through MPD"
 requires-python = ">=3.12"
-dependencies = ["python-mpd2"]
+dependencies = ["python-mpd2", "oldaq-music-events"]
 
 [project.scripts]
 dj = "oldaq.music.dj:main"

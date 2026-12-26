@@ -26,6 +26,6 @@ in
     ];
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-      export PYTHONPATH="$root/listening-history:$root/listening-tracker:$root/curator:$root/librarian:$root/dj:$root/telegram-bot''${PYTHONPATH:+:$PYTHONPATH}"
+      export PYTHONPATH="$root/listening-history:$root/listening-tracker:$root/curator:$root/librarian:$root/events:$root/dj:$root/telegram-bot''${PYTHONPATH:+:$PYTHONPATH}"
     '';
   }

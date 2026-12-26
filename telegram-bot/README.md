@@ -107,7 +107,9 @@ The commands do the same without the player, for when you know what you want.
 | `/guests`            | lists the guests, to remove them (admins)                |
 | `/start`             | shows the player                                         |
 
-The bot replies with what dj printed.
+The bot replies with what dj printed. When it runs dj, it tells dj who's
+acting (`DJ_WHO=telegram:<id>`, their name, `DJ_VIA=telegram`), so dj's
+[events](../dj/README.md#what-it-records) say who played or skipped what.
 
 ## Albums it can't place
 

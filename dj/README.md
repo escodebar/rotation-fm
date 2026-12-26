@@ -65,12 +65,34 @@ dj playlists                # list the playlists
 - `status`, `albums` and `show` print JSON with `--json`, one object per line
   for `status --follow`.
 
+## What it records
+
+dj keeps its own log of what it was asked to do (see [events](../events/README.md)):
+
+| Event        | Details                                                   |
+|--------------|-----------------------------------------------------------|
+| `played`     | the playlist, shuffled or not, how many albums, the first |
+| `queued`     | the album, `now` or `next`                                |
+| `skipped`    | the album skipped, and the one after it (or none)         |
+| `set volume` | from, to, and the change asked for (`+5`, `30`)           |
+
+The result is `done` (`empty` for a playlist without albums), or what went
+wrong as dj said it: `nothing is playing`, `no album matches 'Parklife'`.
+
+Commands that only show something (`status`, `albums`, `show`, `cover`,
+`playlists`, `volume` without a change) record nothing. Each event says who
+asked (the user running dj, or who the Telegram bot passes on in `DJ_WHO`,
+`DJ_WHO_NAME`, `DJ_VIA`) and whether it worked. When the log can't be written,
+dj says so once on its error output and does the same as without it.
+
 ## Configuration
 
 | Environment variable | Default                                  |
 |----------------------|------------------------------------------|
 | `MPD_HOST`           | `localhost` (`password@host` also works) |
 | `MPD_PORT`           | `6600`                                   |
+| `DJ_STATE`           | `~/.local/share/rotation-fm/dj`: where it keeps its events |
+| `DJ_EVENTS`          | on; `off` records nothing                |
 
 `dj play` also needs what the curator needs (`PLAYLISTS_DIR`
 pointing at MPD's `playlist_directory`, the listening history running).

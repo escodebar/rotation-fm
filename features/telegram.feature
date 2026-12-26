@@ -33,6 +33,12 @@ Feature: Controlling the music from Telegram
     Then the bot answers "That was the last album."
     And nothing is playing
 
+  Scenario: dj records who skipped from the phone
+    When I send "/queue Love Letters" to the bot
+    And I send "/skip" to the bot
+    Then the bot answers "That was the last album."
+    And dj recorded "queued", then "skipped", done by me through Telegram
+
   Scenario: Importing an album beets can't place
     Given "Night Thoughts" by Suede is in the incoming folder
     When I send "/import" to the bot

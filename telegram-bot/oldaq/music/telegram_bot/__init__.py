@@ -54,9 +54,15 @@ LISTED = 10  # albums listed on a playlist's card
 ASK_EVERY = 10  # seconds between looks for albums waiting for a decision
 
 
-async def dj(*args):
-    """Run dj and return what it printed."""
-    return await command("dj", *args)
+async def dj(*args, user=None):
+    """Run dj; for an action, tell it who's acting, for its events."""
+    return await command("dj", *args, env=acting(user))
+
+
+def acting(user):
+    if user is None:
+        return None
+    return {**os.environ, "DJ_WHO": f"telegram:{user.id}", "DJ_WHO_NAME": display_name(user), "DJ_VIA": "telegram"}
 
 
 async def librarian(*args):
@@ -64,10 +70,10 @@ async def librarian(*args):
     return await command("librarian", *args)
 
 
-async def command(program, *args):
+async def command(program, *args, env=None):
     try:
         process = await asyncio.create_subprocess_exec(
-            program, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+            program, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env
         )
     except FileNotFoundError:
         return f"{program} is not installed where the bot runs."
@@ -77,7 +83,9 @@ async def command(program, *args):
         process.kill()
         return f"{program} took too long."
     lines = output.decode().splitlines()
-    return "\n".join(line for line in lines if "deprecated" not in line).strip()
+    # Not for the phone: notices meant for whoever maintains the setup.
+    hidden = ("deprecated", ": warning: could not record")
+    return "\n".join(line for line in lines if not any(h in line for h in hidden)).strip()
 
 
 async def pending_albums():
@@ -487,12 +495,12 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if action == "player":
         await players.show(context.bot, chat_id, message_id)
     elif action == "level":
-        await dj("volume", str(players.levels[int(argument)]))
+        await dj("volume", str(players.levels[int(argument)]), user=update.effective_user)
         players.status = None
         await players.show(context.bot, chat_id, message_id)
     elif action == "skip":
         players.status = None  # dj answers before the follower notices
-        await players.show(context.bot, chat_id, message_id, await dj("skip"))
+        await players.show(context.bot, chat_id, message_id, await dj("skip", user=update.effective_user))
     elif action == "playlists":
         buttons = await playlist_buttons("card")
         await browse(("Which playlist?" if buttons else "No playlists found.", buttons + [[BACK_TO_PLAYER]]))
@@ -504,7 +512,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await browse((output, [[BACK_TO_PLAYER]]))
     elif action in ("pplay", "pshuffle"):
         players.status = None
-        note = await dj("play", argument, *(["--shuffle"] if action == "pshuffle" else []))
+        note = await dj("play", argument, *(["--shuffle"] if action == "pshuffle" else []), user=update.effective_user)
         await players.show(context.bot, chat_id, message_id, note)
     elif action == "artists":
         if argument == "0" or "albums" not in context.chat_data:
@@ -531,7 +539,8 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             album = albums[index]
             players.status = None
-            note = await dj("queue", album["album"], "--artist", album["artist"], *(["--now"] if action == "now" else []))
+            note = await dj("queue", album["album"], "--artist", album["artist"], *(["--now"] if action == "now" else []),
+                           user=update.effective_user)
             await players.show(context.bot, chat_id, message_id, note)
 
 
@@ -749,13 +758,13 @@ def play(shuffle):
             buttons = await playlist_buttons(action)
             await reply(update, "Which playlist?" if buttons else "No playlists found.", buttons)
             return
-        await reply(update, await dj("play", name, *(["--shuffle"] if shuffle else [])))
+        await reply(update, await dj("play", name, *(["--shuffle"] if shuffle else []), user=update.effective_user))
 
     return handler
 
 
 async def skip(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await reply(update, await dj("skip"))
+    await reply(update, await dj("skip", user=update.effective_user))
 
 
 async def queue(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -763,7 +772,7 @@ async def queue(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not album:
         await reply(update, "Which album? For example: /queue OK Computer")
         return
-    await reply(update, await dj("queue", album))
+    await reply(update, await dj("queue", album, user=update.effective_user))
 
 
 async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -785,7 +794,7 @@ async def playlist_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     action, _, name = query.data.partition(":")
-    await reply(update, await dj("play", name, *(["--shuffle"] if action == "shuffle" else [])))
+    await reply(update, await dj("play", name, *(["--shuffle"] if action == "shuffle" else []), user=update.effective_user))
 
 
 async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):

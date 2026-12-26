@@ -59,7 +59,7 @@ def answers(*outputs):
     """dj stand-in that records its arguments and answers in turn."""
     calls, outputs = [], list(outputs)
 
-    async def dj(*args):
+    async def dj(*args, user=None):
         calls.append(args)
         return outputs.pop(0)
 
@@ -573,3 +573,26 @@ def test_without_a_mixer_the_player_has_no_volume_bar():
     status = {"state": "play", "album": None, "next": None, "volume": None}
 
     assert labels(player_buttons(status)) == ["⏭ Skip", "💿 Albums", "📋 Playlists"]
+
+
+# --- Telling dj who's acting ----------------------------------------------------
+
+from oldaq.music.telegram_bot import acting, command  # noqa: E402
+
+
+def test_dj_is_told_who_is_acting_through_telegram():
+    user = SimpleNamespace(id=222, first_name="Ana", username="ana")
+
+    env = acting(user)
+
+    assert (env["DJ_WHO"], env["DJ_WHO_NAME"], env["DJ_VIA"]) == ("telegram:222", "Ana (@ana)", "telegram")
+    assert env["PATH"]  # and everything else dj needs
+
+
+def test_the_phone_isnt_shown_that_an_event_could_not_be_recorded(tmp_path):
+    script = tmp_path / "dj"
+    script.write_text("#!/bin/sh\necho 'dj: warning: could not record what happened (disk full)' >&2\n"
+                      "echo 'Playing Metronomy - Love Letters'\n")
+    script.chmod(0o755)
+
+    assert run(command(str(script))) == "Playing Metronomy - Love Letters"

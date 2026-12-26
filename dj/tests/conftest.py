@@ -114,6 +114,14 @@ audio_output {{
     process.wait()
 
 
+@pytest.fixture(autouse=True)
+def events_in_a_temporary_folder(tmp_path, monkeypatch):
+    """dj records what it does: never into the real home folder from a test."""
+    monkeypatch.setenv("DJ_STATE", str(tmp_path / "dj-state"))
+    for name in ("DJ_WHO", "DJ_WHO_NAME", "DJ_VIA", "DJ_EVENTS"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def client(mpd_server):
     """A connection to MPD, with an empty queue and nothing playing."""

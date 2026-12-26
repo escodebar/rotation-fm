@@ -4,6 +4,7 @@
   flac,
   ffmpeg-headless,
   events,
+  nats-server,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-librarian";
@@ -21,7 +22,7 @@ python3Packages.buildPythonApplication {
   # Changes to the library go through the beets command line, of the same
   # beets; flac and ffmpeg check that tracks play to the end.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [python3Packages.beets flac ffmpeg-headless])];
-  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.beets flac ffmpeg-headless];
+  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.beets flac ffmpeg-headless nats-server];
 
   pythonImportsCheck = ["oldaq.music.librarian"];
 

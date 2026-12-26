@@ -27,13 +27,16 @@
   environment =
     {
       MPD_PORT = toString mpd.network.port;
-      LISTENING_HISTORY_URL = "http://127.0.0.1:${toString cfg.listeningHistory.port}";
-      LISTENING_HISTORY_DB = cfg.listeningHistory.database;
+      ROTATION_FM_MQTT = cfg.events.mqtt;
+      ROTATION_FM_NATS = cfg.events.nats;
       PLAYLISTS_DIR = mpd.playlistDirectory;
       LIBRARIAN_STATE = "${config.xdg.dataHome}/rotation-fm/librarian";
       BEETSDIR = "${config.xdg.configHome}/beets";
     }
-    // lib.optionalAttrs (cfg.incoming != []) {LIBRARIAN_INCOMING = incoming;};
+    // lib.optionalAttrs (cfg.incoming != []) {LIBRARIAN_INCOMING = incoming;}
+    // lib.optionalAttrs (cfg.events.user != null) {ROTATION_FM_EVENTS_USER = cfg.events.user;}
+    # The file's path, not the password: read at run time.
+    // lib.optionalAttrs (cfg.events.passwordFile != null) {ROTATION_FM_EVENTS_PASSWORD_FILE = cfg.events.passwordFile;};
 
   # Runs a command with Rotation FM's configuration, including the MPD
   # password, which is read from its file at run time (never in the store).
@@ -52,7 +55,7 @@
     dj = withConfig "dj" (lib.getExe pkgSet.dj);
     librarian = withConfig "librarian" (lib.getExe pkgSet.librarian);
     curator = withConfig "curator" (lib.getExe pkgSet.curator);
-    listening-history = withConfig "rotation-fm-listening-history" (lib.getExe pkgSet.listening-history);
+    events = withConfig "rotation-fm-events" (lib.getExe pkgSet.events);
     listening-tracker = withConfig "rotation-fm-listening-tracker" (lib.getExe pkgSet.listening-tracker);
     telegram-bot = withConfig "rotation-fm-telegram-bot" (lib.getExe pkgSet.telegram-bot);
   };
@@ -69,6 +72,13 @@
     }
     extra;
 in {
+  imports = [
+    (lib.mkRemovedOptionModule ["services" "rotation-fm" "listeningHistory" "port"]
+      "The listening history is gone: events are kept by NATS (see services.rotation-fm.events).")
+    (lib.mkRemovedOptionModule ["services" "rotation-fm" "listeningHistory" "database"]
+      "The listening history is gone: events are kept by NATS. Import the old database with rotation-fm-events import.")
+  ];
+
   options.services.rotation-fm = {
     enable = mkEnableOption "Rotation FM, album playlists from your listening history";
 
@@ -86,17 +96,28 @@ in {
       };
     };
 
-    listeningHistory = {
-      port = mkOption {
-        type = types.port;
-        default = 8737;
-        description = "Port of the listening history service (local only).";
-      };
-      database = mkOption {
+    events = {
+      mqtt = mkOption {
         type = types.str;
-        default = "${config.xdg.dataHome}/rotation-fm/listening-history.db";
-        defaultText = lib.literalExpression ''"''${config.xdg.dataHome}/rotation-fm/listening-history.db"'';
-        description = "Where the listening history is stored.";
+        default = "mqtt://localhost:1883";
+        description = "NATS's MQTT, where the components publish their events.";
+      };
+      nats = mkOption {
+        type = types.str;
+        default = "nats://localhost:4222";
+        description = "NATS, where the events are read back.";
+      };
+      user = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "rotation-fm";
+        description = "NATS's user, if it asks for one.";
+      };
+      passwordFile = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = lib.literalExpression ''config.sops.secrets."rotation-fm/nats-password".path'';
+        description = "File holding that user's password. Read at run time.";
       };
     };
 
@@ -164,7 +185,7 @@ in {
       ++ lib.optional (config.programs.beets.enable && !beetsHasMusicBrainz)
       "services.rotation-fm: programs.beets.settings.plugins replaces beets' default plugins and lacks \"musicbrainz\": imports will find no matching releases. Add it: programs.beets.settings.plugins = [\"musicbrainz\"];";
 
-    home.packages = [commands.dj commands.librarian commands.curator];
+    home.packages = [commands.dj commands.librarian commands.curator commands.events];
 
     # The librarian was called music-library: keep the albums waiting for a decision.
     home.activation.rotationFmLibrarianState = lib.hm.dag.entryAfter ["writeBoundary"] ''
@@ -176,16 +197,29 @@ in {
     '';
 
     systemd.user.services = {
-      rotation-fm-history = service "Rotation FM listening history" commands.listening-history {};
+      # NATS keeps only what's published while the stream exists: make it first.
+      rotation-fm-events = {
+        Unit.Description = "Rotation FM event stream";
+        Unit.After = ["sops-nix.service"];
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe commands.events} setup";
+          Restart = "on-failure"; # NATS may still be starting
+          RestartSec = 10;
+        };
+        Install.WantedBy = ["default.target"];
+      };
       rotation-fm-tracker = service "Rotation FM listening tracker" commands.listening-tracker {
         Unit = {
-          After = ["mpd.service" "rotation-fm-history.service"];
-          Wants = ["rotation-fm-history.service"];
+          After = ["mpd.service" "rotation-fm-events.service"];
+          Wants = ["rotation-fm-events.service"];
         };
       };
       rotation-fm-telegram-bot = mkIf cfg.telegramBot.enable (
         service "Rotation FM Telegram bot" commands.telegram-bot {
-          Unit.After = ["sops-nix.service" "rotation-fm-history.service"];
+          Unit.After = ["sops-nix.service" "rotation-fm-events.service"];
+          Unit.Wants = ["rotation-fm-events.service"];
           Service.Environment =
             [
               "TELEGRAM_BOT_TOKEN_FILE=${cfg.telegramBot.tokenFile}"

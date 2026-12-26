@@ -119,14 +119,14 @@ def set_volume(system, volume):
     assert system.run("dj", "volume", str(volume)).returncode == 0, system.output
 
 
-@then(parsers.re(r'the listening history recorded (?P<kinds>.+), in that order'))
+@then(parsers.re(r'the listening tracker recorded (?P<kinds>.+), in that order'))
 def history_recorded(system, kinds):
     from system import wait_for
     expected = titles(kinds)
 
     def recorded():
         return [e["type"] for e in system.events() if e["type"] in expected]
-    wait_for(lambda: recorded() == expected, f"the history to record {expected}; it has {recorded()}")
+    wait_for(lambda: recorded() == expected, f"the tracker to record {expected}; it has {recorded()}")
 
 
 @then(parsers.parse("the volume went from {before:d} to {after:d}"))
@@ -138,7 +138,7 @@ def volume_went(system, before, after):
 @then(parsers.parse('the last track was interrupted because it was "{reason}"'))
 def interrupted_because(system, reason):
     from system import wait_for
-    wait_for(lambda: system.events()[-1]["type"] == "interrupt", "the history to record the interrupt")
+    wait_for(lambda: system.events()[-1]["type"] == "interrupt", "the tracker to record the interrupt")
     assert system.events()[-1]["reason"] == reason
 
 
@@ -381,21 +381,12 @@ def bot_answers_stranger(system, text):
 
 @then(parsers.re(r'(?P<app>dj|the librarian|the curator) recorded (?P<kinds>.+), done by me through Telegram'))
 def app_recorded(system, app, kinds):
-    import sqlite3
     from system import wait_for
-    path = {"dj": system.root / "home" / ".local/share/rotation-fm/dj/events.sqlite",
-            "the curator": system.root / "home" / ".local/share/rotation-fm/curator/events.sqlite",
-            "the librarian": system.root / "librarian" / "events.sqlite"}[app]
+    name = {"dj": "dj", "the curator": "curator", "the librarian": "librarian"}[app]
     expected = titles(kinds)
 
     def events():
-        if not path.exists():
-            return []
-        database = sqlite3.connect(path)
-        try:
-            return database.execute("select kind, result, who, via from events order by id").fetchall()
-        finally:
-            database.close()
+        return [(e["kind"], e["result"], e["who"], e["via"]) for e in system.recorded(name)]
     wait_for(lambda: len(events()) >= len(expected), f"dj to record {expected}; it recorded {events()}")
     assert events() == [(kind, "done", f"telegram:{ME}", "telegram") for kind in expected]
 
@@ -409,22 +400,12 @@ def paused(system):
 
 @then(parsers.parse('the bot recorded that I highlighted track {track:d} of "{album}"'))
 def bot_recorded_highlight(system, track, album):
-    import json
-    import sqlite3
     from system import wait_for
-    path = system.root / "home" / ".local/share/rotation-fm/telegram-bot/events.sqlite"
 
     def highlights():
-        if not path.exists():
-            return []
-        database = sqlite3.connect(path)
-        try:
-            return database.execute("select who, details from events where kind = 'highlighted'").fetchall()
-        finally:
-            database.close()
+        return [(e["who"], e["details"]) for e in system.recorded("telegram-bot") if e["kind"] == "highlighted"]
     wait_for(highlights, "the bot to record a highlight")
     [(who, details)] = highlights()
-    details = json.loads(details)
     assert who == f"telegram:{ME}"
     assert (details["track"]["number"], details["album"]["album"]) == (track, album)
 

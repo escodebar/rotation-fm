@@ -5,6 +5,7 @@
   flac,
   curator,
   events,
+  nats-server,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-dj";
@@ -24,7 +25,7 @@ python3Packages.buildPythonApplication {
 
   pythonImportsCheck = ["oldaq.music.dj"];
   # The tests run dj against a real MPD with tiny albums made with flac.
-  nativeCheckInputs = [python3Packages.pytestCheckHook mpd flac];
+  nativeCheckInputs = [python3Packages.pytestCheckHook mpd flac nats-server];
 
   meta = {
     description = "Plays the playlists album by album through MPD";

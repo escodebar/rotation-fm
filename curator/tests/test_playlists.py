@@ -97,7 +97,7 @@ def test_writing_again_replaces_the_playlist(tmp_path):
 
 def test_list_prints_the_names_without_generating(capsys, monkeypatch, tmp_path):
     monkeypatch.setenv("PLAYLISTS_DIR", str(tmp_path))
-    monkeypatch.setenv("LISTENING_HISTORY_URL", "http://127.0.0.1:9")  # never asked
+    monkeypatch.setenv("ROTATION_FM_NATS", "nats://127.0.0.1:9")  # never asked
 
     assert curator.main(["--list"]) == 0
 
@@ -165,8 +165,7 @@ def test_second_chance_lists_albums_played_once_more_than_a_month_ago():
 # --- What it records ------------------------------------------------------------
 
 
-def test_each_playlist_made_is_recorded_with_its_albums_ranked(tmp_path, monkeypatch, capsys):
-    from oldaq.music.events import read
+def test_each_playlist_made_is_recorded_with_its_albums_ranked(tmp_path, monkeypatch, capsys, broker):
     love_letters = Album(1, "Metronomy - Love Letters", [11], ["/m/LL/1.flac"], artist="Metronomy",
                          album="Love Letters", musicbrainz_albumid="mbid-ll")
     summer = Album(2, "Metronomy - Summer 08", [21], ["/m/S8/1.flac"], artist="Metronomy", album="Summer 08")
@@ -176,7 +175,7 @@ def test_each_playlist_made_is_recorded_with_its_albums_ranked(tmp_path, monkeyp
         summer.plays = [NOW - timedelta(days=1)]
 
     monkeypatch.setattr(curator, "read_library", lambda: ({1: love_letters, 2: summer}, {}))
-    monkeypatch.setattr(curator, "read_events", lambda url: [])
+    monkeypatch.setattr(curator, "read_events", lambda: [])
     monkeypatch.setattr(curator, "count_plays_and_skips", count)
     monkeypatch.setenv("PLAYLISTS_DIR", str(tmp_path / "playlists"))
     monkeypatch.setenv("CURATOR_STATE", str(tmp_path / "state"))
@@ -185,7 +184,7 @@ def test_each_playlist_made_is_recorded_with_its_albums_ranked(tmp_path, monkeyp
 
     assert curator.main(["Top 10"]) == 0
 
-    [event] = read(tmp_path / "state" / "events.sqlite")
+    [event] = broker.read("curator")
     assert (event["kind"], event["who"], event["via"]) == ("generated", "telegram:111", "telegram")
     assert event["details"] == {"playlist": "Top 10", "shuffled": False, "albums": [
         {"rank": 1, "artist": "Metronomy", "album": "Love Letters", "musicbrainz_albumid": "mbid-ll"},
@@ -198,3 +197,33 @@ def test_listing_the_names_records_nothing(tmp_path, monkeypatch, capsys):
     curator.main(["--list"])
 
     assert not (tmp_path / "state").exists()
+
+
+# --- Reading what was played -----------------------------------------------------
+
+
+def test_plays_and_skips_come_from_the_trackers_events(tmp_path, monkeypatch, broker):
+    from oldaq.music.events import Events
+
+    tracker = Events("listening-tracker", environ={**broker.environ, "LISTENING_TRACKER_STATE": str(tmp_path)})
+    for minutes, kind in ((0, "start"), (3, "finish"), (4, "volume")):
+        details = {} if kind == "volume" else {"file": "LL/1.flac", "musicbrainz_trackid": None,
+                                                "listened": 180.0 if kind == "finish" else 0.0, "duration": 180.0}
+        tracker.record(kind, actor=("mpd", None, "mpd"), at=NOW + timedelta(minutes=minutes), **details)
+    Events("dj", environ={**broker.environ, "DJ_STATE": str(tmp_path)}).record("played", playlist="Top 10")
+
+    start, finish = curator.read_events()
+
+    assert (start["type"], start["file"], start["time"]) == ("start", "LL/1.flac", NOW)
+    assert (finish["type"], finish["listened"]) == ("finish", 180.0)
+
+
+def test_without_nats_it_stops_instead_of_counting_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(curator, "read_library", lambda: ({}, {}))
+    monkeypatch.setenv("ROTATION_FM_NATS", "nats://127.0.0.1:9")
+    monkeypatch.setenv("PLAYLISTS_DIR", str(tmp_path / "playlists"))
+
+    with pytest.raises(SystemExit, match="curator: can't read what was played"):
+        curator.main(["Top 10"])
+
+    assert not (tmp_path / "playlists").exists()

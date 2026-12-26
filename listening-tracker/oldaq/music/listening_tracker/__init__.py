@@ -1,15 +1,15 @@
-"""Listening Tracker: follows MPD's player state and records events in the
-listening history."""
+"""Listening Tracker: follows MPD's player state and publishes what was
+played as events."""
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
-import json
 import logging
 import os
 import time
 
 import mpd
+
+from oldaq.music.events import Events
 
 log = logging.getLogger(__name__)
 
@@ -150,30 +150,16 @@ class Tracker:
         }
 
 
-class History:
-    """Sends events to the listening history; keeps them while it is away."""
+MPD = ("mpd", None, "mpd")  # MPD doesn't say who
 
-    def __init__(self, url):
-        self.url = url.rstrip("/") + "/events"
-        self.pending = []
 
-    def send(self, events):
-        self.pending += events
-        while self.pending:
-            event = self.pending[0]
-            request = Request(
-                self.url,
-                data=json.dumps(event).encode(),
-                headers={"Content-Type": "application/json"},
-            )
-            try:
-                urlopen(request, timeout=10).close()
-            except OSError as error:
-                log.warning("listening history unavailable (%s); %d event(s) pending",
-                            error, len(self.pending))
-                return
-            log.info("%s %s", event["type"], event.get("file") or "")
-            self.pending.pop(0)
+def publish(events, tracked):
+    """Publish what the tracker saw: its kind, when, and the rest as details."""
+    for event in tracked:
+        event = dict(event)
+        kind, moment = event.pop("type"), datetime.fromisoformat(event.pop("time"))
+        events.record(kind, actor=MPD, at=moment, **event)
+        log.info("%s %s", kind, event.get("file") or "")
 
 
 def connect():
@@ -189,14 +175,14 @@ def connect():
 
 
 def now():
-    """Local time, with its offset: the history keeps it."""
+    """Local time, with its offset: events keep it."""
     return datetime.now(timezone.utc).astimezone()
 
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("mpd").setLevel(logging.WARNING)
-    history = History(os.environ.get("LISTENING_HISTORY_URL", "http://localhost:8737"))
+    events = Events("listening-tracker")
     tracker = Tracker()
     connected = False
     while True:
@@ -204,18 +190,18 @@ def main():
             client = connect()
             log.info("connected to MPD")
             connected = True
-            history.send(tracker.found(now()))
+            publish(events, tracker.found(now()))
             while True:
                 status = client.status()
                 elapsed = float(status["elapsed"]) if "elapsed" in status else None
                 volume = int(status.get("volume", -1))
-                history.send(tracker.update(now(), status.get("state", "stop"), client.currentsong(),
+                publish(events, tracker.update(now(), status.get("state", "stop"), client.currentsong(),
                                             elapsed, volume))
                 client.idle("player", "mixer")
         except (mpd.ConnectionError, OSError) as error:
             # MPD went away: close the current track, then retry.
             if connected:
-                history.send(tracker.lost(now()))
+                publish(events, tracker.lost(now()))
                 connected = False
             log.warning("MPD unavailable (%s); retrying in %ss", error, RETRY_SECONDS)
             time.sleep(RETRY_SECONDS)

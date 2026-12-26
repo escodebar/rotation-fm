@@ -8,6 +8,7 @@ import asyncio
 import datetime
 import json
 import logging
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -606,11 +607,12 @@ from oldaq.music.telegram_bot import act, admit_button, highlight  # noqa: E402
 
 
 def recording(tmp_path, guest_list=None):
-    """A context whose events go to a temporary database."""
-    events = Events("telegram-bot", environ={"TELEGRAM_STATE": str(tmp_path / "bot")}, prefix="TELEGRAM")
+    """A context whose events go to the tests' NATS."""
+    events = Events("telegram-bot", environ={**os.environ, "TELEGRAM_STATE": str(tmp_path / "bot")},
+                    prefix="TELEGRAM")
     context = SimpleNamespace(bot=Bot(), bot_data={"events": events, "admins": {ME, FRIEND},
                                                     "guests": guest_list or guests(tmp_path)})
-    return context, lambda: read(tmp_path / "bot" / "events.sqlite")
+    return context, lambda: read(app="telegram-bot")
 
 
 def test_what_someone_pressed_is_recorded_whatever_dj_makes_of_it(tmp_path, monkeypatch):

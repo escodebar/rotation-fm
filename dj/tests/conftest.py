@@ -15,6 +15,8 @@ from pathlib import Path
 import mpd
 import pytest
 
+from oldaq.music.events.testing import broker, nats  # noqa: F401
+
 TRACK_SECONDS = 1
 
 # Album title -> (album artist, number of tracks)
@@ -115,8 +117,9 @@ audio_output {{
 
 
 @pytest.fixture(autouse=True)
-def events_in_a_temporary_folder(tmp_path, monkeypatch):
-    """dj records what it does: never into the real home folder from a test."""
+def events_in_a_temporary_folder(tmp_path, monkeypatch, broker):
+    """dj publishes what it does: to a NATS of the tests' own, never the real
+    one, with unsent events in a temporary folder."""
     monkeypatch.setenv("DJ_STATE", str(tmp_path / "dj-state"))
     for name in ("DJ_WHO", "DJ_WHO_NAME", "DJ_VIA", "DJ_EVENTS"):
         monkeypatch.delenv(name, raising=False)

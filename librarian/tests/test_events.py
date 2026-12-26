@@ -6,12 +6,11 @@ import pytest
 from conftest import break_file, make_track
 
 from oldaq.music import librarian
-from oldaq.music.events import read
 
 
 @pytest.fixture
-def events(tmp_path):
-    return lambda: read(tmp_path / "state" / "events.sqlite")
+def events(broker):
+    return lambda: broker.read("librarian")
 
 
 @pytest.fixture
@@ -110,9 +109,18 @@ def test_the_bot_says_who_is_acting(incoming, capsys, events, monkeypatch):
     assert (event["who"], event["via"]) == ("telegram:111", "telegram")
 
 
-def test_without_its_database_the_librarian_does_the_same(incoming, capsys, monkeypatch, tmp_path):
+def test_without_nats_the_librarian_does_the_same(incoming, capsys, monkeypatch, tmp_path, events):
+    monkeypatch.setenv("ROTATION_FM_MQTT", "mqtt://127.0.0.1:9")
+    incoming("Suede", "Night Thoughts")
+
+    assert len(import_(capsys)["pending"]) == 1
+    assert events() == []
+    assert (tmp_path / "state" / "unsent.jsonl").exists()  # sent next time
+
+
+def test_switched_off_the_librarian_records_nothing(incoming, capsys, monkeypatch, events):
     monkeypatch.setenv("LIBRARIAN_EVENTS", "off")
     incoming("Suede", "Night Thoughts")
 
     assert len(import_(capsys)["pending"]) == 1
-    assert not (tmp_path / "state" / "events.sqlite").exists()
+    assert events() == []

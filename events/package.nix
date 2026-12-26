@@ -1,6 +1,7 @@
 {
   lib,
   python3Packages,
+  nats-server,
 }:
 python3Packages.buildPythonPackage {
   pname = "oldaq-music-events"; # a library: named as its Python project
@@ -13,12 +14,14 @@ python3Packages.buildPythonPackage {
   };
 
   build-system = [python3Packages.hatchling];
+  dependencies = [python3Packages.paho-mqtt python3Packages.nats-py];
 
   pythonImportsCheck = ["oldaq.music.events"];
-  nativeCheckInputs = [python3Packages.pytestCheckHook];
+  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.bcrypt nats-server];
 
   meta = {
-    description = "Each application's own log of what it did";
+    description = "What happened in Rotation FM: published to NATS, kept in one stream";
+    mainProgram = "rotation-fm-events";
     license = lib.licenses.gpl3Plus;
   };
 }

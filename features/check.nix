@@ -5,16 +5,18 @@
   mpd,
   flac,
   lib,
-  listening-history,
+  nats-server,
+  events,
   listening-tracker,
   curator,
   librarian,
   dj,
   telegram-bot,
 }: let
-  python = python3.withPackages (ps: [ps.pytest ps.pytest-bdd ps.python-mpd2]);
+  python = python3.withPackages (ps: [ps.pytest ps.pytest-bdd ps.python-mpd2 events]);
   path = lib.makeBinPath [
-    listening-history
+    nats-server
+    events
     listening-tracker
     curator
     librarian

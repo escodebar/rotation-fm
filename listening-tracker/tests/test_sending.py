@@ -1,79 +1,36 @@
-"""Events reach the listening history, also after it was away for a while."""
+"""What the tracker sees is published as events, with when it happened."""
 
-import json
-import socket
-import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from oldaq.music.listening_tracker import History
+from oldaq.music.events import Events
+from oldaq.music.events.testing import Broker
+from oldaq.music.listening_tracker import Tracker, publish
+
+ZURICH = timezone(timedelta(hours=1))
 
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+@pytest.fixture(scope="module")
+def broker(tmp_path_factory):
+    with Broker(tmp_path_factory.mktemp("nats")) as broker:
+        broker.setup()
+        yield broker
 
 
-@pytest.fixture
-def port():
-    return free_port()
+def test_what_the_tracker_sees_is_published_as_mpds_doing(tmp_path, broker):
+    events = Events("listening-tracker", environ={**broker.environ, "LISTENING_TRACKER_STATE": str(tmp_path)})
+    tracker = Tracker()
+    song = {"id": "1", "file": "Metronomy/Love Letters/01.flac", "duration": "180.000",
+            "musicbrainz_trackid": "mbid-1"}
 
+    publish(events, tracker.update(datetime(2026, 12, 25, 22, 30, tzinfo=ZURICH), "play", song, 0.0))
+    publish(events, tracker.update(datetime(2026, 12, 25, 22, 30, 40, tzinfo=ZURICH), "stop", None))
 
-@pytest.fixture
-def received():
-    return []
-
-
-@pytest.fixture
-def start_history(port, received):
-    """Start a stand-in listening history that collects what it receives."""
-    servers = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            received.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
-            self.send_response(201)
-            self.end_headers()
-
-        def log_message(self, *args):
-            pass
-
-    def start():
-        server = HTTPServer(("127.0.0.1", port), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        servers.append(server)
-
-    yield start
-    for server in servers:
-        server.shutdown()
-        server.server_close()
-
-
-def event(n):
-    return {"type": "finish", "file": f"{n:02}.flac"}
-
-
-def test_events_are_posted_to_the_history(port, received, start_history):
-    start_history()
-    history = History(f"http://127.0.0.1:{port}/")
-
-    history.send([event(1), event(2)])
-
-    assert received == [("/events", event(1)), ("/events", event(2))]
-    assert history.pending == []
-
-
-def test_events_wait_while_the_history_is_away_and_arrive_in_order(port, received, start_history):
-    history = History(f"http://127.0.0.1:{port}")
-
-    history.send([event(1)])
-    history.send([event(2)])
-    assert history.pending == [event(1), event(2)]
-
-    start_history()
-    history.send([event(3)])
-
-    assert [body for _, body in received] == [event(1), event(2), event(3)]
-    assert history.pending == []
+    start, interrupt = broker.read("listening-tracker")
+    assert (start["kind"], start["time"], start["utc_offset"]) == ("start", "2026-12-25T21:30:00.000Z", 60)
+    assert (start["who"], start["via"]) == ("mpd", "mpd")
+    assert start["details"] == {"file": "Metronomy/Love Letters/01.flac", "musicbrainz_trackid": "mbid-1",
+                                "listened": 0.0, "duration": 180.0}
+    assert (interrupt["kind"], interrupt["details"]["reason"], interrupt["details"]["listened"]) == (
+        "interrupt", "stopped", 40.0)

@@ -118,8 +118,8 @@ played, skipped or imported what.
 
 ## What it records
 
-The bot keeps its own log of what people do with it (see
-[events](../events/README.md)), in `$TELEGRAM_STATE/events.sqlite`. Each event
+The bot publishes what people do with it (see
+[events](../events/README.md)). Each event
 says who (their Telegram id and name) and their role: `admin`, `guest`, or
 `stranger` for someone not let in.
 
@@ -140,7 +140,7 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 
 The result is `done`, or what went wrong in the bot itself (`nothing is
 playing` for a highlight). A press is recorded as pressed; whether dj then did
-it is in dj's own log. `TELEGRAM_EVENTS=off` records nothing.
+is in dj's events. `TELEGRAM_EVENTS=off` records nothing.
 
 ## Albums it can't place
 
@@ -182,7 +182,7 @@ and the guests they let in, can make it do anything.
 | `TELEGRAM_BOT_TOKEN_FILE`| file holding the token (or `TELEGRAM_BOT_TOKEN`) |
 | `TELEGRAM_ALLOWED_USERS` | none: the admins' user ids, separated by commas or spaces |
 | `TELEGRAM_ALLOWED_USERS_FILE` | file with more admins, to keep them out of your configuration |
-| `TELEGRAM_STATE`         | `~/.local/share/rotation-fm/telegram-bot`: where it keeps the guests and its events |
+| `TELEGRAM_STATE`         | `~/.local/share/rotation-fm/telegram-bot`: where it keeps the guests and unsent events |
 | `TELEGRAM_EVENTS`        | on; `off` records nothing                     |
 | `TELEGRAM_VOLUME_RANGE`  | none: the range of the sound card's volume control in dB (see [the player](#the-player)) |
 | `TELEGRAM_API_URL`       | `https://api.telegram.org`                    |

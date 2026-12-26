@@ -1,10 +1,11 @@
 # home-manager module
 
-Runs Rotation FM for your user: the listening history, the listening tracker
-and (optionally) the Telegram bot as user services, and the `dj` and
-`curator` commands. It reads MPD's and beets' configuration and makes
-no decisions about them: you configure `services.mpd` and `programs.beets`
-yourself.
+Runs Rotation FM for your user: the listening tracker and (optionally) the
+Telegram bot as user services, and the `dj`, `curator` and `librarian`
+commands. It reads MPD's and beets' configuration and makes no decisions about
+them: you configure `services.mpd` and `programs.beets` yourself, and NATS,
+which keeps the [events](../events/README.md), in your NixOS configuration
+(see [NATS](#nats)).
 
 ## Use it
 
@@ -71,6 +72,52 @@ volume from Telegram (`dj volume`), MPD needs one of the first two:
 `"software"` works with any card; a card's own control (`"hardware"`) only
 when the card has one.
 
+## NATS
+
+Every component publishes its [events](../events/README.md) to NATS, which
+keeps them on disk in one stream. Run it from your NixOS configuration, with
+JetStream (the stream) and MQTT (what the components publish with), only
+reachable from the machine itself:
+
+```nix
+{
+  services.nats = {
+    enable = true;
+    jetstream = true;
+    serverName = "rotation-fm";
+    settings = {
+      host = "127.0.0.1";
+      mqtt = { host = "127.0.0.1"; port = 1883; };
+      # Only Rotation FM may publish and read. The hash, not the password:
+      # `nats server passwd` (or Python's bcrypt) makes it from the password.
+      authorization.users = [{ user = "rotation-fm"; password = "$2a$11$…"; }];
+    };
+  };
+  sops.secrets."rotation-fm/nats-password".owner = "music"; # the password itself
+}
+```
+
+and tell the module:
+
+```nix
+services.rotation-fm.events = {
+  user = "rotation-fm";
+  passwordFile = config.sops.secrets."rotation-fm/nats-password".path;
+};
+```
+
+Events hold names and Telegram ids: with the password, only Rotation FM can
+read them. The module's `rotation-fm-events` service makes the stream at
+start, before the other services. Coming from the databases each component
+kept before? Import them once (see [events](../events/README.md#moving-from-the-databases)):
+
+```bash
+sudo -iu music rotation-fm-events import listening-tracker .local/share/rotation-fm/listening-history.db
+```
+
+and likewise `dj`, `telegram-bot`, `librarian` and `curator`, each from its
+`events.sqlite`.
+
 ## Run it on a box nobody logs into
 
 User services normally start when the user logs in. To start them at boot,
@@ -90,7 +137,7 @@ configuration:
 ```nix
 {config, inputs, ...}: {
   users.users.music = {
-    isNormalUser = true;      # a home for MPD's database, beets and the history
+    isNormalUser = true;      # a home for MPD's database and beets
     linger = true;            # start its services at boot, without a login
     extraGroups = [ "audio" ]; # use the sound card without a session
     # No password and no SSH keys: nobody logs in as this user.
@@ -151,14 +198,16 @@ sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.servi
 | `incoming`                          | `[]`: folders `librarian import` looks in, each `{ path; move ? false; }` |
 | `mpd.host`                          | from `services.mpd.network.listenAddress`           |
 | `mpd.passwordFile`                  | `null`: file with MPD's password, if it has one     |
-| `listeningHistory.port`             | `8737` (local only)                                 |
-| `listeningHistory.database`         | `~/.local/share/rotation-fm/listening-history.db`   |
+| `events.mqtt`                       | `"mqtt://localhost:1883"`: NATS's MQTT, where events are published |
+| `events.nats`                       | `"nats://localhost:4222"`: NATS, where they're read back |
+| `events.user`                       | `null`: NATS's user, if it asks for one             |
+| `events.passwordFile`               | `null`: file with that user's password (e.g. from sops-nix) |
 | `telegramBot.enable`                | `false`                                             |
 | `telegramBot.tokenFile`             | file with the token from @BotFather                 |
 | `telegramBot.allowedUsers`          | `[]`: the admins' Telegram user ids; they let guests in |
 | `telegramBot.allowedUsersFile`      | `null`: file with more admins (e.g. from sops-nix)   |
 | `telegramBot.volumeRange`           | `null`: the range in dB of the card's control MPD turns, for the player's volume levels (see the [bot](../telegram-bot/README.md#the-player)) |
 
-Services: `rotation-fm-history`, `rotation-fm-tracker`,
-`rotation-fm-telegram-bot`. The bot starts after `sops-nix.service`, so the
+Services: `rotation-fm-events` (makes the stream, then exits),
+`rotation-fm-tracker`, `rotation-fm-telegram-bot`. The bot starts after `sops-nix.service`, so the
 token file exists when it reads it.

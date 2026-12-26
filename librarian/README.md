@@ -70,7 +70,7 @@ why, track by track. With `--json`, `check` prints
 
 ## What it records
 
-The librarian keeps its own log of what happens to the library (see
+The librarian publishes what happens to the library (see
 [events](../events/README.md)), one event per album:
 
 | Event            | Details                                                    |
@@ -92,7 +92,7 @@ event says who: the user running it, or who the Telegram bot passes on
 | Environment variable     | Meaning                                                    |
 |--------------------------|------------------------------------------------------------|
 | `LIBRARIAN_INCOMING`     | Incoming folders separated by `:`; append `=move` to move the files into the library instead of copying them, e.g. `~/Incoming=move:/mnt/music` |
-| `LIBRARIAN_STATE`        | Where pending albums and the events are kept (default `~/.local/share/rotation-fm/librarian`) |
+| `LIBRARIAN_STATE`        | Where pending albums and unsent events are kept (default `~/.local/share/rotation-fm/librarian`) |
 | `LIBRARIAN_EVENTS`       | on; `off` records nothing                                  |
 | `BEETSDIR`               | beets' own configuration folder (default `~/.config/beets`) |
 

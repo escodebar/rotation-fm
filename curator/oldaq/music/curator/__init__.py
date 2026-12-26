@@ -4,7 +4,6 @@ and the music library, and writes them as m3u files."""
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.request import urlopen
 import argparse
 import json
 import os
@@ -12,6 +11,7 @@ import random
 import re
 import sys
 
+from oldaq.music import events as stream
 from oldaq.music.events import Events
 
 MONTH = timedelta(days=30)
@@ -71,12 +71,14 @@ def read_library():
 # --- Listening history --------------------------------------------------------
 
 
-def read_events(url):
-    with urlopen(url.rstrip("/") + "/events", timeout=30) as response:
-        events = json.load(response)
-    for event in events:
-        event["time"] = datetime.fromisoformat(event["time"])
-    return events
+TRACKS = ("start", "finish", "interrupt")  # what counting plays and skips needs
+
+
+def read_events():
+    """The listening tracker's track events, oldest first: kind as type, and
+    the details (file, musicbrainz_trackid, ...) beside it."""
+    return [{**e["details"], "type": e["kind"], "time": datetime.fromisoformat(e["time"])}
+            for e in stream.read(app="listening-tracker") if e["kind"] in TRACKS]
 
 
 def count_plays_and_skips(albums, lookup, events):
@@ -233,7 +235,10 @@ def main(argv=None):
         os.environ.get("PLAYLISTS_DIR") or Path.home() / ".local/share/mpd/playlists"
     ).expanduser()
     albums, lookup = read_library()
-    events = read_events(os.environ.get("LISTENING_HISTORY_URL", "http://localhost:8737"))
+    try:
+        events = read_events()
+    except Exception as error:
+        sys.exit(f"curator: can't read what was played: {error}")
     count_plays_and_skips(albums, lookup, events)
 
     now = datetime.now(timezone.utc)

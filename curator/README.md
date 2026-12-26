@@ -1,8 +1,8 @@
 # Curator
 
 The curator decides what's worth hearing. `curator [<name>]` builds the
-playlists from the recorded
-[listening history](../listening-history/README.md) and saves them in
+playlists from what the [listening tracker](../listening-tracker/README.md)
+recorded and saves them in
 `$PLAYLISTS_DIR` as `.m3u` files (one per playlist, absolute paths), where
 every client can play them. Running it again replaces
 them with fresh results.
@@ -69,13 +69,15 @@ first, unless its definition above says otherwise. With `--shuffle`, the albums 
 tracks stay in album order. Each run shuffles anew.
 
 Albums come from the [music library](../librarian/README.md) (beets),
-plays and skips from the [listening history](../listening-history/README.md).
+plays and skips from the listening tracker's [events](../events/README.md),
+replayed from NATS. When NATS can't be reached, the curator stops with an error
+instead of writing playlists that count nothing.
 Point `PLAYLISTS_DIR` at MPD's `playlist_directory` and the playlists show up
 in every MPD client.
 
 ## What it records
 
-The curator keeps its own log (see [events](../events/README.md)): one
+The curator publishes (see [events](../events/README.md)) one
 `generated` event for each playlist it makes, with whether it was shuffled
 and its albums in order, each with its rank, artist, title and MusicBrainz
 album id. Over time, that's every album's chart history: when it entered the
@@ -88,7 +90,7 @@ Top 10, how long it stayed a Flavor of the Month, when it became a Keeper.
 | Environment variable    | Default                          |
 |-------------------------|----------------------------------|
 | `PLAYLISTS_DIR`         | `~/.local/share/mpd/playlists`   |
-| `LISTENING_HISTORY_URL` | `http://localhost:8737`          |
+| `ROTATION_FM_NATS`, ... | see [events](../events/README.md) |
 | `BEETSDIR`              | beets' own default (`~/.config/beets`) |
-| `CURATOR_STATE`         | `~/.local/share/rotation-fm/curator`: where it keeps its events |
+| `CURATOR_STATE`         | `~/.local/share/rotation-fm/curator`: where unsent events wait |
 | `CURATOR_EVENTS`        | on; `off` records nothing        |

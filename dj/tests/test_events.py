@@ -3,7 +3,6 @@
 import pytest
 
 from oldaq.music import dj
-from oldaq.music.events import read
 
 
 @pytest.fixture
@@ -21,8 +20,8 @@ def run(mpd_server, monkeypatch):
 
 
 @pytest.fixture
-def events(tmp_path):
-    return lambda: read(tmp_path / "dj-state" / "events.sqlite")
+def events(broker):
+    return lambda: broker.read("dj")
 
 
 def test_queuing_an_album(client, run, events):
@@ -68,7 +67,7 @@ def test_only_showing_records_nothing(client, run, events, tmp_path, capsys):
     run("status")
     run("albums")
 
-    assert not (tmp_path / "dj-state" / "events.sqlite").exists()
+    assert events() == []
 
 
 def test_the_bot_says_who_is_acting(client, run, events, monkeypatch):
@@ -82,9 +81,8 @@ def test_the_bot_says_who_is_acting(client, run, events, monkeypatch):
     assert (event["who"], event["who_name"], event["via"]) == ("telegram:222", "Ana (@ana)", "telegram")
 
 
-def test_without_its_database_dj_does_the_same(client, run, monkeypatch, tmp_path, capsys):
-    (tmp_path / "blocked").write_text("a file where the folder should be")
-    monkeypatch.setenv("DJ_STATE", str(tmp_path / "blocked"))
+def test_without_nats_dj_does_the_same(client, run, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("ROTATION_FM_MQTT", "mqtt://127.0.0.1:9")
 
     assert run("queue", "Love Letters") == 0
 

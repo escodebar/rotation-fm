@@ -1,7 +1,9 @@
 # Listening Tracker
 
 `oldaq.music.listening_tracker` is a small long-running service. It follows
-MPD's player state and writes events to the listening history.
+MPD's player state and publishes what was played as [events](../events/README.md)
+(`app` `listening-tracker`, `who` and `via` `mpd`), with the track's file,
+MusicBrainz id, length and how much of it was heard in their details.
 
 ## Behavior
 
@@ -25,8 +27,8 @@ MPD's player state and writes events to the listening history.
 - If MPD goes away, the current track is closed off and the listener keeps
   retrying every 10 seconds.
 
-Every event carries the local time with its offset from UTC, so the history
-knows a Friday night from a Saturday morning.
+Every event carries the local time with its offset from UTC, so a Friday
+night stays a Friday night.
 
 ## Running it
 
@@ -34,8 +36,8 @@ knows a Friday night from a Saturday morning.
 listening-tracker
 ```
 
-It keeps events in memory while the listening history is unreachable and sends
-them once it is back.
+While NATS is unreachable, events wait and go out once it's back (see
+[events](../events/README.md)).
 
 ## Configuration
 
@@ -43,4 +45,5 @@ them once it is back.
 |-------------------------|-----------------------------------------------|
 | `MPD_HOST`              | `localhost` (`password@host` also works)      |
 | `MPD_PORT`              | `6600`                                        |
-| `LISTENING_HISTORY_URL` | `http://localhost:8737`                       |
+| `LISTENING_TRACKER_STATE` | `~/.local/share/rotation-fm/listening-tracker`: where unsent events wait |
+| `ROTATION_FM_MQTT`, ... | see [events](../events/README.md)             |

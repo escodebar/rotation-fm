@@ -1,7 +1,7 @@
 """The whole of Rotation FM, started fresh for each scenario.
 
-Real MPD (silent output), listening history, listening tracker, beets,
-curator and dj; the Telegram bot against a stand-in Telegram server.
+Real MPD (silent output), NATS (the event stream), listening tracker,
+beets, curator and dj; the Telegram bot against a stand-in Telegram server.
 Tracks really play, so the tracker counts real listening time; they are
 short to keep the scenarios quick.
 """
@@ -21,9 +21,10 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
-from urllib.request import Request, urlopen
 
 import mpd
+
+from oldaq.music import events as stream
 
 TRACKS_PER_ALBUM = 3
 # When playback starts, MPD fills its output ahead, so the first track seems
@@ -56,15 +57,15 @@ class System:
         for folder in (self.music, self.playlists, root / "home", root / "beets"):
             folder.mkdir(parents=True)
         self.mpd_port = free_port()
-        self.history_url = f"http://127.0.0.1:{free_port()}"
+        self.nats_port, self.mqtt_port = free_port(), free_port()
         self.env = {
             **os.environ,
             "HOME": str(root / "home"),
             "MPD_HOST": "127.0.0.1",
             "MPD_PORT": str(self.mpd_port),
             "PLAYLISTS_DIR": str(self.playlists),
-            "LISTENING_HISTORY_URL": self.history_url,
-            "LISTENING_HISTORY_DB": str(root / "history.db"),
+            "ROTATION_FM_NATS": f"nats://127.0.0.1:{self.nats_port}",
+            "ROTATION_FM_MQTT": f"mqtt://127.0.0.1:{self.mqtt_port}",
             "BEETSDIR": str(root / "beets"),
             "LIBRARIAN_STATE": str(root / "librarian"),
             "LIBRARIAN_INCOMING": str(root / "incoming"),
@@ -109,9 +110,15 @@ audio_output {{
 }}
 """)
         self.spawn("mpd", "mpd", "--no-daemon", "--stderr", str(config))
-        self.spawn("listening-history", "listening-history")
+        (self.root / "nats.conf").write_text(json.dumps({
+            "server_name": "rotation-fm", "host": "127.0.0.1", "port": self.nats_port,
+            "jetstream": {"store_dir": str(self.root / "jetstream")},
+            "mqtt": {"host": "127.0.0.1", "port": self.mqtt_port}}))
+        self.spawn("nats", "nats-server", "-c", str(self.root / "nats.conf"))
         wait_for(lambda: self.reachable(self.mpd_port), "MPD")
-        wait_for(lambda: self.reachable(int(self.history_url.rsplit(":", 1)[1])), "the listening history")
+        wait_for(lambda: self.reachable(self.nats_port) and self.reachable(self.mqtt_port), "NATS")
+        setup = subprocess.run(["rotation-fm-events", "setup"], env=self.env, capture_output=True, text=True)
+        assert setup.returncode == 0, setup.stderr
         self.spawn("listening-tracker", "listening-tracker")
         wait_for(lambda: "connected to MPD" in self.log("listening-tracker"), "the tracker")
 
@@ -223,16 +230,23 @@ audio_output {{
     def wait_until_stopped(self):
         wait_for(lambda: self.state() == "stop", "the music to stop", timeout=TIMEOUT + 2 * TRACK_SECONDS * 4)
 
-    # --- The listening history ----------------------------------------------------
+    # --- The event stream ---------------------------------------------------------
+
+    def recorded(self, app):
+        """An application's events, as published."""
+        return stream.read(app=app, environ=self.env)
 
     def events(self):
-        with urlopen(self.history_url + "/events") as response:
-            return json.load(response)
+        """What the tracker published: each kind as type, beside its details."""
+        return [{**e["details"], "type": e["kind"], "time": e["time"]} for e in self.recorded("listening-tracker")]
 
     def post_event(self, event):
-        request = Request(self.history_url + "/events", data=json.dumps(event).encode(),
-                          headers={"Content-Type": "application/json"})
-        urlopen(request).close()
+        """Publish a track event as the tracker would have, at its time."""
+        event = dict(event)
+        kind, moment = event.pop("type"), datetime.fromisoformat(event.pop("time"))
+        tracker = stream.Events("listening-tracker",
+                                environ={**self.env, "LISTENING_TRACKER_STATE": str(self.root / "past")})
+        tracker.record(kind, actor=("mpd", None, "mpd"), at=moment, **event)
 
     def settle(self):
         """Wait until the tracker has recorded the end of the last track."""

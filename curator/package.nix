@@ -2,6 +2,7 @@
   lib,
   python3Packages,
   events,
+  nats-server,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-curator";
@@ -17,7 +18,7 @@ python3Packages.buildPythonApplication {
   dependencies = [python3Packages.beets events];
 
   pythonImportsCheck = ["oldaq.music.curator"];
-  nativeCheckInputs = [python3Packages.pytestCheckHook];
+  nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {
     description = "Writes the playlists as m3u files";

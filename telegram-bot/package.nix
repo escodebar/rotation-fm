@@ -4,6 +4,7 @@
   dj,
   librarian,
   events,
+  nats-server,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-telegram-bot";
@@ -22,7 +23,7 @@ python3Packages.buildPythonApplication {
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian])];
 
   pythonImportsCheck = ["oldaq.music.telegram_bot"];
-  nativeCheckInputs = [python3Packages.pytestCheckHook];
+  nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {
     description = "Telegram bot to control the music from a phone";

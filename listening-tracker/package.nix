@@ -1,6 +1,8 @@
 {
   lib,
   python3Packages,
+  events,
+  nats-server,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-listening-tracker";
@@ -13,10 +15,10 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.python-mpd2];
+  dependencies = [python3Packages.python-mpd2 events];
 
   pythonImportsCheck = ["oldaq.music.listening_tracker"];
-  nativeCheckInputs = [python3Packages.pytestCheckHook];
+  nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {
     description = "Follows MPD and records what is listened to";

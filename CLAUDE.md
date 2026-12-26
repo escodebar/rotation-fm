@@ -32,16 +32,18 @@ The architecture is provided by folder structure. Each folder is self-documentin
 Decisions so far:
 
 - Playback is recorded at the server (MPD), never in a client.
-- The listening-history stores raw track events; album plays and skips are
-  derived at query time from the definitions in `curator/README.md`.
-- Components talk through MPD, the beets library and the listening history's
-  HTTP API; how the history stores events is an implementation detail.
+- The listening tracker publishes raw track events; album plays and skips
+  are derived when the curator reads them, from the definitions in
+  `curator/README.md`.
+- Components talk through MPD, the beets library and the event stream.
 - Playlists are written as `.m3u` files with absolute paths.
-- Each application keeps its own database of events, only ever added to
-  (`events/` holds the shared code, not a shared database). Recording is
-  optional: an application works the same when its database can't be
-  written. Events record who acted, through what, and whether it worked;
-  several applications recording the same action is fine. Comparing them is
+- Applications publish events (MQTT) to NATS, which keeps them all in one
+  JetStream stream, only ever added to; readers replay it (`events/` holds
+  the shared code). No application opens another's storage. NATS runs on the
+  machine like MPD; the home-manager module only makes the stream. Recording
+  is optional: an application works the same when NATS can't be reached.
+  Events record who acted, through what, and whether it worked; several
+  applications recording the same action is fine. Comparing them is
   the analysis's job, later, not the applications'.
 - The library (the music directory and beets' database) is data; the
   librarian is the only component that changes it. The others only read it:
@@ -54,11 +56,13 @@ namespace: e.g. `curator/oldaq/music/curator/`. Don't add
 `__init__.py` to `oldaq/` or `oldaq/music/` (implicit namespace packages).
 Each component also has a `package.nix`, exposed by the flake.
 `home-manager/` holds the module that deploys everything for a user; it only
-reads MPD's and beets' configuration, it doesn't set them.
+reads MPD's and beets' configuration, it doesn't set them, and NATS is set
+up in the NixOS configuration, not by the module.
 
 ## Development
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
-`PYTHONPATH` and provides the `listening-history`, `listening-tracker`,
-`curator`, `librarian`, `dj` and `telegram-bot` commands, plus `beet`, `mpd` and `mpc`.
+`PYTHONPATH` and provides the `listening-tracker`, `curator`, `librarian`,
+`dj`, `telegram-bot` and `rotation-fm-events` commands, plus `beet`, `mpd`,
+`mpc`, `nats-server` and `nats`.

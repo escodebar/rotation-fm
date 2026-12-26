@@ -2,9 +2,12 @@
 name = "oldaq-music-events"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
-description = "Each application's own log of what it did"
+description = "What happened in Rotation FM: published to NATS, kept in one stream"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["paho-mqtt", "nats-py"]
+
+[project.scripts]
+rotation-fm-events = "oldaq.music.events:main"
 
 [build-system]
 requires = ["hatchling"]

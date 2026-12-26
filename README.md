@@ -52,12 +52,16 @@ buy it on vinyl.
 ## How it works
 
 ```
- dj, telegram-bot ─────▶ music-daemon ◀──── listening-tracker ────▶ listening-history
- or any MPD client       (mpd)              records what                   │
-                            ▲               you play                       │
-                            └──── curator ◀────────────────────────────────┘
-                                  creates playlists
+ dj, telegram-bot ─────▶ music-daemon ◀──── listening-tracker ─────┐
+ or any MPD client       (mpd)              records what you play   │ events
+                            ▲                                       ▼
+                            └──── curator ◀──────────────────────  NATS  ◀── and what dj,
+                                  creates playlists  replays plays (stream)     the bot, the librarian
+                                                     and skips                  and the curator did
 ```
+
+Every component publishes what happened as [events](events/README.md); NATS
+keeps them in one stream, which the curator reads to count plays and skips.
 
 Any MPD client can play the music (`mpc`, ncmpcpp, a phone app): what's played
 is recorded at MPD, not in the client, and the playlists show up in every
@@ -71,8 +75,8 @@ command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 | `MPD_HOST`            | `localhost` (`password@host` also works)   |
 | `MPD_PORT`            | `6600`                                     |
 | `PLAYLISTS_DIR`       | `~/.local/share/mpd/playlists`             |
-| `LISTENING_HISTORY_URL` | `http://localhost:8737`                  |
-| `LISTENING_HISTORY_DB`  | `~/.local/share/rotation-fm/listening-history.db` |
+| `ROTATION_FM_MQTT`    | `mqtt://localhost:1883`: where events are published |
+| `ROTATION_FM_NATS`    | `nats://localhost:4222`: where they're read back |
 | `BEETSDIR`            | `~/.config/beets`                          |
 | `LIBRARIAN_INCOMING` | none: folders new music is copied into  |
 
@@ -84,11 +88,13 @@ Nix package (`nix build .#dj`, ...).
 
 ### Running it
 
-In the dev shell (`nix develop` or `direnv allow`), with MPD running and beets
-configured (see [librarian](librarian/README.md)):
+In the dev shell (`nix develop` or `direnv allow`), with MPD and NATS
+running (with JetStream and MQTT: `nats-server -js -c` a file with
+`mqtt { listen: localhost:1883 }` and a `server_name`) and beets configured
+(see [librarian](librarian/README.md)):
 
 ```bash
-listening-history     # keep running
+rotation-fm-events setup   # once: the stream that keeps the events
 listening-tracker     # keep running
 dj play top-10        # regenerate a playlist and play it
 dj skip               # next album

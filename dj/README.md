@@ -69,7 +69,7 @@ dj playlists                # list the playlists
 
 ## What it records
 
-dj keeps its own log of what it was asked to do (see [events](../events/README.md)):
+dj publishes what it was asked to do (see [events](../events/README.md)):
 
 | Event        | Details                                                   |
 |--------------|-----------------------------------------------------------|
@@ -94,8 +94,8 @@ dj says so once on its error output and does the same as without it.
 |----------------------|------------------------------------------|
 | `MPD_HOST`           | `localhost` (`password@host` also works) |
 | `MPD_PORT`           | `6600`                                   |
-| `DJ_STATE`           | `~/.local/share/rotation-fm/dj`: where it keeps its events |
+| `DJ_STATE`           | `~/.local/share/rotation-fm/dj`: where unsent events wait |
 | `DJ_EVENTS`          | on; `off` records nothing                |
 
 `dj play` also needs what the curator needs (`PLAYLISTS_DIR`
-pointing at MPD's `playlist_directory`, the listening history running).
+pointing at MPD's `playlist_directory`, NATS running).

@@ -233,8 +233,9 @@ _events = {}
 
 
 def record(kind, result="done", **details):
-    """Add to the librarian's events, in its state folder (never in the way)."""
-    names = ("LIBRARIAN_EVENTS", "LIBRARIAN_WHO", "LIBRARIAN_WHO_NAME", "LIBRARIAN_VIA")
+    """Publish one of the librarian's events (never in the way)."""
+    names = ("LIBRARIAN_EVENTS", "LIBRARIAN_WHO", "LIBRARIAN_WHO_NAME", "LIBRARIAN_VIA",
+             "ROTATION_FM_MQTT", "ROTATION_FM_EVENTS_USER", "ROTATION_FM_EVENTS_PASSWORD_FILE")
     key = (str(state_dir()), *(os.environ.get(n) for n in names))
     if key not in _events:  # one per setting, so it warns once
         _events[key] = Events("librarian", environ={**os.environ, "LIBRARIAN_STATE": str(state_dir())})

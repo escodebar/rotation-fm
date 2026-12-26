@@ -11,6 +11,7 @@ import subprocess
 import pytest
 
 from oldaq.music import librarian
+from oldaq.music.events.testing import broker, nats  # noqa: F401
 
 SECONDS = 1
 
@@ -31,7 +32,7 @@ def make_track(path, artist, album, number, total=None, seconds=SECONDS):
 
 
 @pytest.fixture
-def beets(tmp_path, monkeypatch):
+def beets(tmp_path, monkeypatch, broker):  # events go to the tests' own NATS
     """An empty library; returns (music folder, add_album)."""
     for tool in ("beet", "flac", "ffmpeg"):
         if not shutil.which(tool):

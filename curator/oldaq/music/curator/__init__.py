@@ -12,6 +12,8 @@ import random
 import re
 import sys
 
+from oldaq.music.events import Events
+
 MONTH = timedelta(days=30)
 SEASON = timedelta(days=90)
 YEAR = timedelta(days=365)
@@ -29,6 +31,9 @@ class Album:
     plays: list = field(default_factory=list)  # times of full plays
     skips: list = field(default_factory=list)  # times of skips
     heard: bool = False  # any of its tracks played to the end
+    artist: str = ""
+    album: str = ""
+    musicbrainz_albumid: str = ""
 
 
 def read_library():
@@ -52,6 +57,9 @@ def read_library():
             name=f"{album.albumartist} - {album.album}",
             tracks=[item.id for item in items],
             paths=paths,
+            artist=album.albumartist,
+            album=album.album,
+            musicbrainz_albumid=album.mb_albumid or "",
         )
         for item, path in zip(items, paths):
             lookup[os.path.relpath(path, directory)] = (album.id, item.id)
@@ -180,6 +188,12 @@ def find(name):
     raise KeyError(name)
 
 
+def charted(albums):
+    """A playlist's albums, for its event: in order, each with its rank."""
+    return [{"rank": rank, "artist": a.artist, "album": a.album,
+             "musicbrainz_albumid": a.musicbrainz_albumid or None} for rank, a in enumerate(albums, 1)]
+
+
 def write_m3u(directory, name, albums):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.m3u"
@@ -223,11 +237,13 @@ def main(argv=None):
     count_plays_and_skips(albums, lookup, events)
 
     now = datetime.now(timezone.utc)
+    events = Events("curator")
     for name in names:
         selected = PLAYLISTS[name](list(albums.values()), now)
         if args.shuffle:
             random.shuffle(selected)
         path = write_m3u(directory, name, selected)
+        events.record("generated", playlist=name, shuffled=args.shuffle, albums=charted(selected))
         print(f"{name}: {len(selected)} albums -> {path}")
         if args.verbose:
             for album in selected:

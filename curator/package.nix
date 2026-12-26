@@ -1,6 +1,7 @@
 {
   lib,
   python3Packages,
+  events,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-curator";
@@ -13,7 +14,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.beets];
+  dependencies = [python3Packages.beets events];
 
   pythonImportsCheck = ["oldaq.music.curator"];
   nativeCheckInputs = [python3Packages.pytestCheckHook];

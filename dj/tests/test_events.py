@@ -92,3 +92,13 @@ def test_without_its_database_dj_does_the_same(client, run, monkeypatch, tmp_pat
     assert out == "Playing Metronomy - Love Letters\n"
     assert "dj: warning: could not record" in err
     assert client.currentsong()["album"] == "Love Letters"
+
+
+def test_the_curator_is_told_who_asked_for_the_playlist():
+    environ = {"PATH": "/bin", "DJ_WHO": "telegram:222", "DJ_WHO_NAME": "Ana (@ana)", "DJ_VIA": "telegram"}
+
+    passed = dj.for_curator(environ)
+
+    assert (passed["CURATOR_WHO"], passed["CURATOR_WHO_NAME"], passed["CURATOR_VIA"]) == (
+        "telegram:222", "Ana (@ana)", "telegram")
+    assert "CURATOR_WHO" not in dj.for_curator({"PATH": "/bin"})  # from the terminal: the curator's own user

@@ -160,3 +160,41 @@ def test_second_chance_lists_albums_played_once_more_than_a_month_ago():
               album("Once, a while ago", 60), album("Never")]
 
     assert names(PLAYLISTS["Second Chance"](albums, NOW)) == ["Once, long ago", "Once, a while ago"]
+
+
+# --- What it records ------------------------------------------------------------
+
+
+def test_each_playlist_made_is_recorded_with_its_albums_ranked(tmp_path, monkeypatch, capsys):
+    from oldaq.music.events import read
+    love_letters = Album(1, "Metronomy - Love Letters", [11], ["/m/LL/1.flac"], artist="Metronomy",
+                         album="Love Letters", musicbrainz_albumid="mbid-ll")
+    summer = Album(2, "Metronomy - Summer 08", [21], ["/m/S8/1.flac"], artist="Metronomy", album="Summer 08")
+
+    def count(albums, lookup, events):
+        love_letters.plays = [NOW - timedelta(days=d) for d in (1, 2)]
+        summer.plays = [NOW - timedelta(days=1)]
+
+    monkeypatch.setattr(curator, "read_library", lambda: ({1: love_letters, 2: summer}, {}))
+    monkeypatch.setattr(curator, "read_events", lambda url: [])
+    monkeypatch.setattr(curator, "count_plays_and_skips", count)
+    monkeypatch.setenv("PLAYLISTS_DIR", str(tmp_path / "playlists"))
+    monkeypatch.setenv("CURATOR_STATE", str(tmp_path / "state"))
+    monkeypatch.setenv("CURATOR_WHO", "telegram:111")
+    monkeypatch.setenv("CURATOR_VIA", "telegram")
+
+    assert curator.main(["Top 10"]) == 0
+
+    [event] = read(tmp_path / "state" / "events.sqlite")
+    assert (event["kind"], event["who"], event["via"]) == ("generated", "telegram:111", "telegram")
+    assert event["details"] == {"playlist": "Top 10", "shuffled": False, "albums": [
+        {"rank": 1, "artist": "Metronomy", "album": "Love Letters", "musicbrainz_albumid": "mbid-ll"},
+        {"rank": 2, "artist": "Metronomy", "album": "Summer 08", "musicbrainz_albumid": None}]}
+
+
+def test_listing_the_names_records_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CURATOR_STATE", str(tmp_path / "state"))
+
+    curator.main(["--list"])
+
+    assert not (tmp_path / "state").exists()

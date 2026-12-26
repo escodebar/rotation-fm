@@ -4,7 +4,7 @@ license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Writes the playlists as m3u files"
 requires-python = ">=3.12"
-dependencies = ["beets"]
+dependencies = ["beets", "oldaq-music-events"]
 
 [project.scripts]
 curator = "oldaq.music.curator:main"

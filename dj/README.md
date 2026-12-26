@@ -84,7 +84,8 @@ wrong as dj said it: `nothing is playing`, `no album matches 'Parklife'`.
 Commands that only show something (`status`, `albums`, `show`, `cover`,
 `playlists`, `volume` without a change) record nothing. Each event says who
 asked (the user running dj, or who the Telegram bot passes on in `DJ_WHO`,
-`DJ_WHO_NAME`, `DJ_VIA`) and whether it worked. When the log can't be written,
+`DJ_WHO_NAME`, `DJ_VIA`) and whether it worked. When `play` or `show` runs the
+curator, dj passes the same on to it (`CURATOR_WHO`, ...). When the log can't be written,
 dj says so once on its error output and does the same as without it.
 
 ## Configuration

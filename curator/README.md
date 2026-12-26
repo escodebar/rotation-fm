@@ -73,6 +73,16 @@ plays and skips from the [listening history](../listening-history/README.md).
 Point `PLAYLISTS_DIR` at MPD's `playlist_directory` and the playlists show up
 in every MPD client.
 
+## What it records
+
+The curator keeps its own log (see [events](../events/README.md)): one
+`generated` event for each playlist it makes, with whether it was shuffled
+and its albums in order, each with its rank, artist, title and MusicBrainz
+album id. Over time, that's every album's chart history: when it entered the
+Top 10, how long it stayed a Flavor of the Month, when it became a Keeper.
+`--list` records nothing. dj passes on who asked for the playlist
+(`CURATOR_WHO`, `CURATOR_WHO_NAME`, `CURATOR_VIA`, from its own).
+
 ## Configuration
 
 | Environment variable    | Default                          |
@@ -80,3 +90,5 @@ in every MPD client.
 | `PLAYLISTS_DIR`         | `~/.local/share/mpd/playlists`   |
 | `LISTENING_HISTORY_URL` | `http://localhost:8737`          |
 | `BEETSDIR`              | beets' own default (`~/.config/beets`) |
+| `CURATOR_STATE`         | `~/.local/share/rotation-fm/curator`: where it keeps its events |
+| `CURATOR_EVENTS`        | on; `off` records nothing        |

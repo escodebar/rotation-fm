@@ -39,6 +39,12 @@ Feature: Controlling the music from Telegram
     Then the bot answers "That was the last album."
     And dj recorded "queued", then "skipped", done by me through Telegram
 
+  Scenario: The curator records each playlist it makes, for whom
+    Given I heard "Love Letters" from start to end 2 times, 10 days ago
+    When I send "/play top 10" to the bot
+    Then the bot answers "Playing Top 10: Metronomy - Love Letters"
+    And the curator recorded "generated", done by me through Telegram
+
   Scenario: Importing an album beets can't place
     Given "Night Thoughts" by Suede is in the incoming folder
     When I send "/import" to the bot

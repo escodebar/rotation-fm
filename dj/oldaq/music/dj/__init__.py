@@ -95,10 +95,16 @@ def current_album_end(client, state=None):
     return position
 
 
+def for_curator(environ):
+    """The curator records who asked for a playlist: whoever asked dj."""
+    passed = {f"CURATOR_{k}": environ[f"DJ_{k}"] for k in ("WHO", "WHO_NAME", "VIA") if environ.get(f"DJ_{k}")}
+    return {**environ, **passed}
+
+
 def generate(client, name, shuffle=False):
     """Regenerate a playlist; return its name as MPD knows it."""
     command = ["curator", name] + (["--shuffle"] if shuffle else [])
-    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode != 0:
+    if subprocess.run(command, stdout=subprocess.DEVNULL, env=for_curator(os.environ)).returncode != 0:
         sys.exit(1)
     matches = [p["playlist"] for p in client.listplaylists() if simple(p["playlist"]) == simple(name)]
     if not matches:

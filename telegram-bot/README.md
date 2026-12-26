@@ -4,6 +4,17 @@ Control the music from your phone: the same as [dj](../dj/README.md) and the
 [librarian](../librarian/README.md), through Telegram. Every action runs
 `dj` or `librarian`, so it behaves exactly the same.
 
+## The menu
+
+| Command                 | Shows                                                |
+|-------------------------|------------------------------------------------------|
+| `/player` (or `/start`) | [the player](#the-player): what's playing, and what to play next |
+| `/library`              | [the library](#the-library): the albums and playlists; for admins also importing and the albums waiting |
+| `/guests`               | [the guests](#admins-and-guests), to remove them (admins) |
+
+Everything else is a tap away from there. Anything else you write gets this
+list.
+
 ## Admins and guests
 
 **Admins** are the user ids in `TELEGRAM_ALLOWED_USERS` (and its file). They
@@ -32,7 +43,7 @@ The bot keeps its guests in `guests.json` in its state folder
 
 ## The player
 
-`/start` shows the player: one message with the album's cover, what's
+`/player` shows the player: one message with the album's cover, what's
 playing, and buttons to control it.
 
 ```
@@ -40,9 +51,12 @@ playing, and buttons to control it.
 ▶ Metronomy - Love Letters
 Next: Metronomy - Summer 08
 
-[ ⏭ Skip ]  [ ⭐ ]  [ 💿 Albums ]  [ 📋 Playlists ]
+[ ⏭ Skip ]  [ ⭐ ]  [ 📚 Library ]
 [🟩][🟩][🟩][🟩][⬜][⬜][⬜][⬜]
 ```
+
+📚 Library opens [the library](#the-library) in the same message, to choose
+what plays next.
 
 ⭐ marks the track playing as a highlight: the player says which one
 ("⭐ Night Thoughts: 3. Track 3"). Nothing changes in the music; the bot
@@ -66,11 +80,24 @@ paused, resumed or stopped (not on every track). The cover comes from MPD
 files. When there is none, or nothing plays, the player shows a plain square.
 beets' `fetchart` plugin puts a `cover.jpg` in each album's folder as it
 imports; `beet fetchart` does it for albums imported before. Everyone has their
-own player; `/start` again moves it to the bottom of the chat. After the bot
-restarts, `/start` brings it back.
+own player; `/player` again moves it to the bottom of the chat. After the bot
+restarts, `/player` brings it back.
 
-Tapping through the player edits that same message instead of sending new
-ones, so the chat stays clean; the cover stays while you browse. "◀ Back" leads back up, to the player in the end.
+## The library
+
+`/library`, or 📚 Library in the player, shows the library in the player's
+message:
+
+```
+📚 Library: 312 albums
+[ 💿 Albums ]  [ 📋 Playlists ]
+[ 📥 Import ]  [ ⏳ Waiting (2) ]
+[ ◀ Back ]
+```
+
+Guests see only 💿 Albums and 📋 Playlists. Tapping through edits that same
+message instead of sending new ones, so the chat stays clean; the cover stays
+while you browse. "◀ Back" leads back up, to the player in the end.
 
 - **💿 Albums:** the artists, ten per page with "◀ Previous" and "Next ▶".
   Tapping an artist shows their albums; tapping an album shows what to do
@@ -82,9 +109,10 @@ ones, so the chat stays clean; the cover stays while you browse. "◀ Back" lead
   [ 🩺 Check ]  [ ◀ Back ]
   ```
 
-  "Play now" is `dj queue --now`, "Play next" is `dj queue`. "🩺 Check"
-  (admins only; guests don't see it) is `librarian check`: for when something didn't play right. An album that
-  doesn't play to the end is removed from the library, and the player says why.
+  "Play now" is `dj queue --now`, "Play next" is `dj queue`; both show the
+  player. "🩺 Check" (admins only; guests don't see it) is `librarian check`:
+  for when something didn't play right. An album that doesn't play to the end
+  is removed from the library, and the player says why.
 - **📋 Playlists:** a button per playlist. Tapping one regenerates it (`dj
   show`) and lists its albums, the first ten of a long one:
 
@@ -95,23 +123,14 @@ ones, so the chat stays clean; the cover stays while you browse. "◀ Back" lead
   3. Metronomy - The English Riviera
   [ ▶ Play ]  [ 🔀 Shuffle ]  [ ◀ Back ]
   ```
+- **📥 Import** (admins): `librarian import`. The library then says what came
+  in; albums beets can't place are asked about (see
+  [below](#albums-it-cant-place)).
+- **⏳ Waiting** (admins): the albums on hold, waiting for a decision, with
+  how many. Tapping one asks about it again, for a question scrolled out of
+  sight.
 
-## Commands
-
-The commands do the same without the player, for when you know what you want.
-
-| Message              | Does                                                     |
-|----------------------|----------------------------------------------------------|
-| `/play <playlist>`   | `dj play <playlist>`                                     |
-| `/shuffle <playlist>`| `dj play <playlist> --shuffle`                           |
-| `/play`, `/shuffle`  | shows a button per playlist                              |
-| `/skip`              | `dj skip`                                                |
-| `/queue <album>`     | `dj queue <album>`                                       |
-| `/import`            | `librarian import` (admins)                              |
-| `/guests`            | lists the guests, to remove them (admins)                |
-| `/start`             | shows the player                                         |
-
-The bot replies with what dj printed. When it runs dj or the librarian, it
+The bot replies with what dj or the librarian said. When it runs them, it
 tells them who's acting (`DJ_WHO=telegram:<id>`, their name, `DJ_VIA=telegram`;
 the same with `LIBRARIAN_`), so their [events](../events/README.md) say who
 played, skipped or imported what.
@@ -125,16 +144,16 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 
 | Event              | Details                                                    |
 |--------------------|------------------------------------------------------------|
-| `pressed`          | a button or command that runs dj (skip, play, shuffle, queue, play now, play next, volume), and what was asked |
-| `opened player`    | `/start`                                                   |
-| `browsed`          | the albums, an artist, an album's card, the playlists, a playlist's card |
+| `pressed`          | a button that runs dj (skip, play, shuffle, play now, play next, volume), and what was asked |
+| `opened player`    | `/player` or `/start`                                      |
+| `browsed`          | the library, the albums, an artist, an album's card, the playlists, a playlist's card, the albums waiting |
 | `highlighted`      | the track playing, and its album                           |
 | `asked to join`    | someone the bot doesn't know wrote to it                   |
 | `let in`           | the guest, `tonight` or `for good`                         |
 | `turned away`      | someone an admin refused                                   |
 | `removed guest`, `forgot refusal` | from `/guests`                              |
 | `not allowed`      | a guest tried something only admins may do                 |
-| `imported`         | `/import`, and the librarian's report                      |
+| `imported`         | 📥 Import, and the librarian's report                      |
 | `answered`         | an import question: the album and the decision             |
 | `checked`          | an album, and what the librarian found                     |
 
@@ -145,7 +164,7 @@ is in dj's events. `TELEGRAM_EVENTS=off` records nothing.
 ## Albums it can't place
 
 When an import skips albums (no confident match), the bot asks about each one.
-It asks only whoever sent `/import`; nobody else is bothered with it. When the
+It asks only whoever tapped 📥 Import; nobody else is bothered with it. When the
 import was started from the terminal, it can't tell who that was, so it asks
 every admin. The question lists beets'
 suggestions as buttons (five at a time, with "More suggestions"), plus "Import

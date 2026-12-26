@@ -1,6 +1,6 @@
 Feature: The player in Telegram
   One message with the album's cover that says what's playing, follows the
-  music, and lets me choose what plays next.
+  music, and opens the library to choose what plays next.
 
   Background:
     Given the library holds "Love Letters", "The English Riviera" and "Summer 08" by Metronomy
@@ -25,7 +25,8 @@ Feature: The player in Telegram
     And I queue "Love Letters"
     And I queue "Summer 08"
     Then the player says "▶ Metronomy - Love Letters\nNext: Metronomy - Summer 08"
-    When I press "💿 Albums"
+    When I press "📚 Library"
+    And I press "💿 Albums"
     And I press "Metronomy"
     And I press "The English Riviera"
     And I press "▶ Play now"
@@ -37,7 +38,8 @@ Feature: The player in Telegram
     When I open the player
     And I queue "Love Letters"
     Then the player says "▶ Metronomy - Love Letters"
-    When I press "💿 Albums"
+    When I press "📚 Library"
+    And I press "💿 Albums"
     And I press "Metronomy"
     And I press "Summer 08"
     And I press "⏭ Play next"
@@ -48,6 +50,7 @@ Feature: The player in Telegram
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
     And I heard "Summer 08" from start to end 1 time, 10 days ago
     When I open the player
+    And I press "📚 Library"
     And I press "📋 Playlists"
     And I press "Top 10"
     Then the player says "Top 10: 2 album(s)\n1. Metronomy - Love Letters\n2. Metronomy - Summer 08"
@@ -69,10 +72,14 @@ Feature: The player in Telegram
     When I open the player
     And I queue "Love Letters"
     Then the player says "▶ Metronomy - Love Letters"
-    When I press "💿 Albums"
+    When I press "📚 Library"
+    And I press "💿 Albums"
     And I press "Metronomy"
     And I press "◀ Back"
-    And I press "◀ Back"
+    Then the player says "Artists"
+    When I press "◀ Back"
+    Then the player says "📚 Library: 3 albums"
+    When I press "◀ Back"
     Then the player says "▶ Metronomy - Love Letters"
 
   Scenario: The player shows the cover of the album playing
@@ -97,25 +104,29 @@ Feature: The player in Telegram
     When I open the player
     And I queue "Love Letters"
     Then the player shows the cover of "Love Letters"
-    When I press "💿 Albums"
+    When I press "📚 Library"
+    And I press "💿 Albums"
     Then the player says "Artists"
     And the player shows the cover of "Love Letters"
 
   Scenario: Checking an album that doesn't play to the end removes it
     Given track 2 of "Summer 08" is damaged
     When I open the player
+    And I press "📚 Library"
     And I press "💿 Albums"
     And I press "Metronomy"
     And I press "Summer 08"
     And I press "🩺 Check"
     Then the player says "Removed Metronomy - Summer 08: 02 Track 2.flac: doesn't play to the end\n\n⏹ Nothing is playing"
-    When I press "💿 Albums"
+    When I press "📚 Library"
+    And I press "💿 Albums"
     And I press "Metronomy"
     Then the bot offers "Love Letters" and "The English Riviera", not "Summer 08"
 
   @monthly
   Scenario: Checking a sound album says so
     When I open the player
+    And I press "📚 Library"
     And I press "💿 Albums"
     And I press "Metronomy"
     And I press "Love Letters"

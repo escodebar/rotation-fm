@@ -179,8 +179,46 @@ def play(system, playlist, shuffled):
 
 @when("I open the player")
 def open_player(system):
-    system.telegram.message(ME, "/start")
-    system.player = system.telegram.wait_for_message_with_button(ME, "💿 Albums")
+    newest = system.telegram.newest()
+    system.telegram.message(ME, "/player")
+    system.player = system.telegram.wait_for_message_with_button(ME, "📚 Library", after=newest)
+
+
+@when("I open the library")
+def open_library(system):
+    newest = system.telegram.newest()
+    system.telegram.message(ME, "/library")
+    system.player = system.telegram.wait_for_message_with_button(ME, "💿 Albums", after=newest)
+
+
+@when(parsers.re(r'(?P<who>I play|the stranger plays|the guest plays) "(?P<album>[^"]+)" by (?P<artist>.+) from the library'))
+def play_from_library(system, who, album, artist):
+    from system import wait_for
+    user = ME if who == "I play" else STRANGER
+    # A freshly imported album reaches MPD a moment after beets is done.
+    wait_for(lambda: system.mpd("search", "album", album), f"MPD to know {album}")
+    newest = system.telegram.newest()
+    system.telegram.message(user, "/library")
+    library = system.telegram.wait_for_message_with_button(user, "💿 Albums", after=newest)
+    for label in ("💿 Albums", artist, album, "▶ Play now"):
+        system.telegram.press(user, label, message_id=library)
+    if user == ME:
+        system.player = library
+
+
+@when("the guest opens the library")
+def guest_opens_library(system):
+    newest = system.telegram.newest()
+    system.telegram.message(STRANGER, "/library")
+    system.guest_library = system.telegram.wait_for_message_with_button(STRANGER, "💿 Albums", after=newest)
+
+
+@then(parsers.re(r'the bot offers the guest (?P<offered>.+), not "(?P<gone>[^"]+)"$'))
+def bot_offers_guest(system, offered, gone):
+    message = system.telegram.messages[system.guest_library]
+    labels = [b["text"] for row in message["buttons"] for b in row]
+    assert all(t in labels for t in titles(offered)), labels
+    assert gone not in labels
 
 
 COVERS = {}  # album -> its cover in this scenario
@@ -266,7 +304,7 @@ def guest_for_good(system):
     system.telegram.message(STRANGER, "/start")
     question = system.telegram.wait_for_message_starting(ME, "User 999 would like")
     system.telegram.press(ME, "✅ For good", message_id=question)
-    system.telegram.wait_for_reply(STRANGER, "You're in. /start shows the player.")
+    system.telegram.wait_for_reply(STRANGER, "You're in. /player shows the player.")
 
 
 # --- Then -----------------------------------------------------------------------
@@ -281,14 +319,6 @@ def playlist_lists(system, playlist, albums):
 @then(parsers.parse('"{album}" is playing'))
 def is_playing(system, album):
     system.wait_until_playing(album)
-
-
-@when(parsers.parse('I send "/queue {album}" to the bot'))
-def send_queue(system, album):
-    # A freshly imported album reaches MPD a moment after beets is done.
-    from system import wait_for
-    wait_for(lambda: system.mpd("search", "album", album), f"MPD to know {album}")
-    system.telegram.message(ME, f"/queue {album}")
 
 
 @then(parsers.parse('track {track:d} of "{album}" is playing'))
@@ -360,6 +390,13 @@ def bot_asks_friend(system, text):
 def friend_hears_nothing(system):
     time.sleep(2)  # the bot looks for albums to ask about every 10 seconds; it already did
     assert system.telegram.texts(FRIEND) == []
+
+
+@then(parsers.parse('the bot asks "{text}" again'))
+def bot_asks_again(system, text):
+    from system import wait_for
+    wait_for(lambda: len([t for t in system.telegram.texts(ME) if t.startswith(text)]) >= 2,
+             f"the bot to ask {text!r} again; it sent {system.telegram.texts(ME)}")
 
 
 @then(parsers.parse('the bot asks "{text}"'))

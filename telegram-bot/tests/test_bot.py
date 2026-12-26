@@ -179,7 +179,7 @@ def let_in(guest_list, how="good"):
     return guest_list.decide(STRANGER, how)
 
 
-@pytest.mark.parametrize("data", ["skip", "level:3", "artists:0", "now:2", "pplay:Top 10"])
+@pytest.mark.parametrize("data", ["skip", "level:3", "library", "artists:0", "now:2", "playlists", "pplay:Top 10"])
 def test_guests_may_use_the_player(tmp_path, data):
     guest_list = guests(tmp_path)
     let_in(guest_list)
@@ -187,7 +187,8 @@ def test_guests_may_use_the_player(tmp_path, data):
     guard(Chat(STRANGER, data=data), guest_list)
 
 
-@pytest.mark.parametrize("data", ["imp:a1b2c3d4:skip", "check:2", "admit:333:good", "guests:remove:333"])
+@pytest.mark.parametrize("data", ["import", "waiting", "ask:a1b2c3d4", "imp:a1b2c3d4:skip", "check:2",
+                                  "admit:333:good", "guests:remove:333"])
 def test_guests_may_not_press_the_admins_buttons(tmp_path, data):
     guest_list = guests(tmp_path)
     let_in(guest_list)
@@ -199,7 +200,7 @@ def test_guests_may_not_press_the_admins_buttons(tmp_path, data):
     assert chat.answers == ["Only admins can do that."]
 
 
-@pytest.mark.parametrize("text", ["/import", "/guests", "/import@rotation_fm_bot"])
+@pytest.mark.parametrize("text", ["/guests", "/guests@rotation_fm_bot"])
 def test_guests_may_not_use_the_admins_commands(tmp_path, text):
     guest_list = guests(tmp_path)
     let_in(guest_list)
@@ -573,7 +574,7 @@ def test_a_volume_between_levels_shows_the_closest():
 def test_without_a_mixer_the_player_has_no_volume_bar():
     status = {"state": "play", "album": None, "next": None, "volume": None}
 
-    assert labels(player_buttons(status)) == ["⏭ Skip", "⭐", "💿 Albums", "📋 Playlists"]
+    assert labels(player_buttons(status)) == ["⏭ Skip", "⭐", "📚 Library"]
 
 
 # --- Telling dj who's acting ----------------------------------------------------
@@ -660,14 +661,13 @@ def test_a_guest_trying_what_only_admins_may_is_recorded(tmp_path):
     guest_list = guests(tmp_path)
     let_in(guest_list)
     context, events = recording(tmp_path, guest_list)
-    chat = Chat(STRANGER)
-    chat.text = "/import"
+    chat = Chat(STRANGER, data="import")
 
     with pytest.raises(ApplicationHandlerStop):
         run(only_for({ME, FRIEND}, guest_list)(chat, context))
 
     [event] = events()
-    assert (event["kind"], event["details"]) == ("not allowed", {"role": "guest", "asked": "/import"})
+    assert (event["kind"], event["details"]) == ("not allowed", {"role": "guest", "asked": "import"})
 
 
 def test_someone_asking_to_join_is_recorded_once(tmp_path):
@@ -695,3 +695,45 @@ def test_letting_someone_in_records_who_and_until_when(tmp_path):
     [event] = events()
     assert (event["kind"], event["who"]) == ("let in", f"telegram:{ME}")
     assert event["details"] == {"role": "admin", "guest": STRANGER, "name": "Ana", "until": "tonight"}
+
+
+# --- The library -------------------------------------------------------------------
+
+from oldaq.music.telegram_bot import COMMANDS, ADMIN_COMMANDS, library_view, waiting_view  # noqa: E402
+
+
+def test_the_menu_is_the_player_the_library_and_the_guests():
+    assert [c for c, _ in COMMANDS] == ["player", "library"]
+    assert [c for c, _ in ADMIN_COMMANDS] == ["player", "library", "guests"]
+
+
+def test_an_admin_imports_and_sees_the_albums_waiting_in_the_library():
+    text, rows = library_view(312, waiting=2)
+
+    assert text == "📚 Library: 312 albums"
+    assert labels(rows) == ["💿 Albums", "📋 Playlists", "📥 Import", "⏳ Waiting (2)", "◀ Back"]
+
+
+def test_a_guest_only_browses_the_library():
+    text, rows = library_view(1)
+
+    assert text == "📚 Library: 1 album"
+    assert labels(rows) == ["💿 Albums", "📋 Playlists", "◀ Back"]
+
+
+def test_the_library_says_what_an_import_brought():
+    text, _ = library_view(3, waiting=1, note="Imported 0 album(s).")
+
+    assert text == "Imported 0 album(s).\n\n📚 Library: 3 albums"
+
+
+def test_the_albums_waiting_each_ask_again():
+    entry = {"path": "/incoming/Night Thoughts/", "tracks": 10, "tagged_as": "Suede - Night Thoughts",
+             "suggestions": []}
+
+    text, rows = waiting_view({"a1b2c3d4": entry})
+
+    assert text == "Waiting for a decision:"
+    assert rows == [[{"text": "Night Thoughts", "callback_data": "ask:a1b2c3d4"}],
+                    [{"text": "◀ Back", "callback_data": "library"}]]
+    assert waiting_view({})[0] == "Nothing is waiting."

@@ -28,25 +28,16 @@ from telegram.ext import (
 
 log = logging.getLogger(__name__)
 
-COMMANDS = [  # everyone's
-    ("start", "Show the player"),
-    ("play", "Regenerate a playlist and play it"),
-    ("shuffle", "Same, with the albums in random order"),
-    ("skip", "Skip to the next album"),
-    ("queue", "Play an album after the current one"),
+COMMANDS = [  # everyone's: the menu
+    ("player", "What's playing, and what to play next"),
+    ("library", "The albums and playlists"),
 ]
 ADMIN_COMMANDS = COMMANDS + [
-    ("import", "Look for new music in the incoming folders"),
-    ("guests", "Show the guests, to remove them"),
+    ("guests", "The guests, to remove them"),
 ]
-HELP = """/play <playlist> regenerates a playlist and plays it.
-/shuffle <playlist> does the same with the albums in random order.
-Without a playlist name, both show buttons to choose one.
-/skip skips to the next album.
-/queue <album> plays an album after the current one.
-/start shows the player."""
-ADMIN_HELP = HELP + """
-/import looks for new music; I'll ask about albums I can't place.
+HELP = """/player shows the player: what's playing, and what to play next.
+/library shows the library: the albums and playlists."""
+ADMIN_HELP = HELP + """ There you also import new music and decide about the albums waiting.
 /guests shows the guests, to remove them."""
 ONLY_ADMINS = "Only admins can do that."
 PAGE = 5  # suggestions per page
@@ -55,9 +46,10 @@ LISTED = 10  # albums listed on a playlist's card
 ASK_EVERY = 10  # seconds between looks for albums waiting for a decision
 
 
-async def dj(*args):
-    """Run dj and return what it printed (act() runs it for someone)."""
-    return await command("dj", *args)
+async def dj(*args, user=None):
+    """Run dj and return what it printed; for someone, it's told who (act()
+    also records what they pressed)."""
+    return await command("dj", *args, env=acting(user) if user else None)
 
 
 def acting(user):
@@ -259,8 +251,7 @@ def player_text(status, note=None):
 PLAYER_BUTTONS = [[
     {"text": "⏭ Skip", "callback_data": "skip"},
     {"text": "⭐", "callback_data": "star"},
-    {"text": "💿 Albums", "callback_data": "artists:0"},
-    {"text": "📋 Playlists", "callback_data": "playlists"},
+    {"text": "📚 Library", "callback_data": "library"},
 ]]
 VOLUME_LEVELS = 8  # as many buttons as Telegram fits in a row
 
@@ -299,6 +290,27 @@ def player_buttons(status, levels=None):
         {"text": "🟩" if i <= current else "⬜", "callback_data": f"level:{i}"} for i in range(len(levels))
     ]]
 BACK_TO_PLAYER = {"text": "◀ Back", "callback_data": "player"}
+BACK_TO_LIBRARY = {"text": "◀ Back", "callback_data": "library"}
+
+
+def library_view(albums, waiting=None, note=None):
+    """The library: browsing for everyone; importing and the albums waiting
+    for admins (waiting: how many, None for a guest)."""
+    text = f"📚 Library: {albums} album{'' if albums == 1 else 's'}"
+    rows = [[{"text": "💿 Albums", "callback_data": "artists:0"},
+             {"text": "📋 Playlists", "callback_data": "playlists"}]]
+    if waiting is not None:
+        rows.append([{"text": "📥 Import", "callback_data": "import"},
+                     {"text": f"⏳ Waiting ({waiting})", "callback_data": "waiting"}])
+    rows.append([BACK_TO_PLAYER])
+    return "\n".join(([note, ""] if note else []) + [text]), rows
+
+
+def waiting_view(pending):
+    """The albums on hold; tapping one asks about it again."""
+    rows = [[{"text": folder_of(entry), "callback_data": f"ask:{pending_id}"}]
+            for pending_id, entry in pending.items()]
+    return ("Waiting for a decision:" if rows else "Nothing is waiting."), rows + [[BACK_TO_LIBRARY]]
 
 
 def artists_of(albums):
@@ -317,7 +329,7 @@ def artists_view(albums, page):
         navigation.append({"text": "Next ▶", "callback_data": f"artists:{page + 1}"})
     if navigation:
         rows.append(navigation)
-    rows.append([BACK_TO_PLAYER])
+    rows.append([BACK_TO_LIBRARY])
     return ("Artists" if artists else "The library is empty."), rows
 
 
@@ -495,16 +507,40 @@ async def edit(bot, chat_id, message_id, text, buttons):
             log.warning("could not update a player: %s", error)
 
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    record(context, update.effective_user, "opened player")
+async def all_albums():
+    return [json.loads(line) for line in (await dj("albums", "--json")).splitlines() if line.startswith("{")]
+
+
+async def library(context, admin, note=None):
+    """The library view, with how many albums there are (and wait, for admins)."""
+    context.chat_data["albums"] = await all_albums()
+    waiting = len(await pending_albums()) if admin else None
+    return library_view(len(context.chat_data["albums"]), waiting, note)
+
+
+async def new_player(context, chat_id):
+    """A fresh player at the bottom of the chat: only one per chat, the newest."""
     players = context.bot_data["players"]
-    chat_id = update.effective_chat.id
-    if chat_id in players.messages:  # only one player per chat: the newest
+    if chat_id in players.messages:
         try:
             await context.bot.delete_message(chat_id, players.messages[chat_id]["message"])
         except BadRequest:
             pass
     await players.create(context.bot, chat_id)
+    return players.messages[chat_id]["message"]
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record(context, update.effective_user, "opened player")
+    await new_player(context, update.effective_chat.id)
+
+
+async def library_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user, chat_id = update.effective_user, update.effective_chat.id
+    record(context, user, "browsed", what="library")
+    message_id = await new_player(context, chat_id)
+    context.bot_data["players"].browsing(chat_id, message_id)
+    await edit(context.bot, chat_id, message_id, *await library(context, user.id in context.bot_data["admins"]))
 
 
 async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -519,8 +555,26 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await edit(context.bot, chat_id, message_id, *view)
 
     user = update.effective_user
+    admin = user.id in context.bot_data["admins"]
     if action == "player":
         await players.show(context.bot, chat_id, message_id)
+    elif action == "library":
+        record(context, user, "browsed", what="library")
+        await browse(await library(context, admin))
+    elif action == "import":
+        players.browsing(chat_id, message_id)  # the player stops following meanwhile
+        await edit(context.bot, chat_id, message_id, "Let's see what you brought ...", [])
+        summary = await import_music(context, user)
+        await browse(await library(context, admin, note=summary))
+    elif action == "waiting":
+        record(context, user, "browsed", what="waiting")
+        await browse(waiting_view(await pending_albums()))
+    elif action == "ask":
+        entry = (await pending_albums()).get(argument)
+        if entry is None:
+            await browse(waiting_view(await pending_albums()))
+            return
+        await context.bot.send_message(chat_id, question(entry), reply_markup=keyboard(question_buttons(entry)))
     elif action == "star":
         await players.show(context.bot, chat_id, message_id, await highlight(context, user))
     elif action == "level":
@@ -533,22 +587,21 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif action == "playlists":
         record(context, user, "browsed", what="playlists")
         buttons = await playlist_buttons("card")
-        await browse(("Which playlist?" if buttons else "No playlists found.", buttons + [[BACK_TO_PLAYER]]))
+        await browse(("Which playlist?" if buttons else "No playlists found.", buttons + [[BACK_TO_LIBRARY]]))
     elif action == "card":
         record(context, user, "browsed", what="playlist", playlist=argument)
-        output = await dj("show", argument, "--json")
+        output = await dj("show", argument, "--json", user=user)  # regenerates it, for them
         try:
             await browse(playlist_card(json.loads(output.splitlines()[-1])))
         except (ValueError, IndexError):
-            await browse((output, [[BACK_TO_PLAYER]]))
+            await browse((output, [[BACK_TO_LIBRARY]]))
     elif action in ("pplay", "pshuffle"):
         players.status = None
         note = await act(update, context, action[1:], "play", argument, *(["--shuffle"] if action == "pshuffle" else []))
         await players.show(context.bot, chat_id, message_id, note)
     elif action == "artists":
         if argument == "0" or "albums" not in context.chat_data:
-            context.chat_data["albums"] = [json.loads(line) for line in (await dj("albums", "--json")).splitlines()
-                                           if line.startswith("{")]
+            context.chat_data["albums"] = await all_albums()
         record(context, user, "browsed", what="albums", page=int(argument))
         await browse(artists_view(context.chat_data["albums"], int(argument)))
     elif action in ("artist", "album", "now", "next", "check"):
@@ -562,7 +615,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await browse(artist_view(albums, index))
         elif action == "album":
             record(context, user, "browsed", what="album", album=albums[index])
-            await browse(album_view(albums, index, admin=update.effective_user.id in context.bot_data["admins"]))
+            await browse(album_view(albums, index, admin=admin))
         elif action == "check":
             album = albums[index]
             await edit(context.bot, chat_id, message_id, f"Checking {name(album)} ...", [])
@@ -705,8 +758,8 @@ async def admit_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     by = display_name(query.from_user)
     decided, told = {
         "night": (f"let in until {MORNING}:00 by {by}.", f"You're in until {MORNING}:00 in the morning. "
-                                                         "/start shows the player."),
-        "good": (f"let in for good by {by}.", "You're in. /start shows the player."),
+                                                         "/player shows the player."),
+        "good": (f"let in for good by {by}.", "You're in. /player shows the player."),
         "no": (f"refused by {by}.", "Sorry, you can't use this bot."),
     }[how]
     record(context, query.from_user, "turned away" if how == "no" else "let in", guest=int(user_id),
@@ -763,12 +816,13 @@ async def highlight(context, user):
 def admin_only(update):
     """Whether the message or button is one only admins may use."""
     if update.callback_query:
-        return (update.callback_query.data or "").startswith(("imp:", "check:", "admit:", "guests:"))
+        data = update.callback_query.data or ""
+        return data in ("import", "waiting") or data.startswith(("imp:", "ask:", "check:", "admit:", "guests:"))
     text = (update.message.text or "") if update.message else ""
     if not text.startswith("/") or len(text) < 2:
         return False
-    command = text[1:].split()[0].split("@")[0]  # "/import@the_bot" in a group
-    return command in ("import", "guests")
+    command = text[1:].split()[0].split("@")[0]  # "/guests@the_bot" in a group
+    return command == "guests"
 
 
 def only_for(admins, guests):
@@ -808,54 +862,22 @@ async def reply(update, text, buttons=None):
     await update.effective_message.reply_text(text or "Done.", reply_markup=keyboard(buttons))
 
 
-def play(shuffle):
-    action = "shuffle" if shuffle else "play"
-
-    async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        name = " ".join(context.args)
-        if not name:
-            buttons = await playlist_buttons(action)
-            await reply(update, "Which playlist?" if buttons else "No playlists found.", buttons)
-            return
-        await reply(update, await act(update, context, action, "play", name, *(["--shuffle"] if shuffle else [])))
-
-    return handler
-
-
-async def skip(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await reply(update, await act(update, context, "skip", "skip"))
-
-
-async def queue(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    album = " ".join(context.args)
-    if not album:
-        await reply(update, "Which album? For example: /queue OK Computer")
-        return
-    await reply(update, await act(update, context, "queue", "queue", album))
-
-
-async def import_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def import_music(context, user):
+    """librarian import, for whoever asked; then the albums it can't place are
+    asked about, to them. What the library says about it."""
     asker = context.bot_data["asker"]
-    await reply(update, "Let's see what you brought ...")
     asker.importing += 1
     try:
-        report = await librarian("import", "--json", user=update.effective_user)
-        record(context, update.effective_user, "imported", report=report)
-        await reply(update, import_summary(report))
-        await asker.check(context.bot, only=update.effective_user.id)
+        report = await librarian("import", "--json", user=user)
+        record(context, user, "imported", report=report)
+        await asker.check(context.bot, only=user.id)
+        return import_summary(report)
     finally:
         asker.importing -= 1
 
 
 async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, ADMIN_HELP if update.effective_user.id in context.bot_data["admins"] else HELP)
-
-
-async def playlist_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-    action, _, name = query.data.partition(":")
-    await reply(update, await act(update, context, action, "play", name, *(["--shuffle"] if action == "shuffle" else [])))
 
 
 async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -943,17 +965,12 @@ def build(token, admins, api_url="https://api.telegram.org", volume_range=None, 
     application.bot_data["events"] = Events("telegram-bot", prefix="TELEGRAM")
     application.add_handler(TypeHandler(Update, only_for(admins, guests)), group=-1)
     application.add_handlers([
-        CommandHandler("play", play(shuffle=False)),
-        CommandHandler("shuffle", play(shuffle=True)),
-        CommandHandler("skip", skip),
-        CommandHandler("queue", queue),
-        CommandHandler("import", import_music),
+        CommandHandler(["player", "start"], start),
+        CommandHandler("library", library_command),
         CommandHandler("guests", guests_command),
-        CommandHandler("start", start),
         CallbackQueryHandler(import_button, pattern=r"^imp:"),
         CallbackQueryHandler(admit_button, pattern=r"^admit:"),
         CallbackQueryHandler(guests_button, pattern=r"^guests:"),
-        CallbackQueryHandler(playlist_button, pattern=r"^(play|shuffle):"),
         CallbackQueryHandler(player_button),
         MessageHandler(filters.TEXT, help_text),  # anything else
     ])

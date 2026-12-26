@@ -14,7 +14,7 @@ in, and takes care of what's there.
 ## Adding music
 
 Copy albums (one folder per album) into one of the incoming folders, then tell
-the librarian to look for them: `librarian import`, or `/import` in the
+the librarian to look for them: `librarian import`, or 📥 Import in the
 [Telegram bot](../telegram-bot/README.md).
 
 - Albums beets matches confidently on MusicBrainz are imported: tagged, filed

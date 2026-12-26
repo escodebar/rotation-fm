@@ -506,11 +506,17 @@ class FakeTelegram:
                              if m["chat"] == user and m["text"].startswith(start)), None)
         return wait_for(found, f"a message starting {start!r}; the bot sent {self.texts(user)}")
 
-    def wait_for_message_with_button(self, user, label):
+    def newest(self):
+        """The id of the newest message so far, for waiting for a newer one."""
+        with self.lock:
+            return max(self.messages, default=0)
+
+    def wait_for_message_with_button(self, user, label, after=0):
+        """The newest message with this button; only one newer than `after`."""
         def found():
             with self.lock:
                 return next((i for i, m in sorted(self.messages.items(), reverse=True) if m["chat"] == user
-                             and any(b["text"] == label for row in m["buttons"] for b in row)), None)
+                             and i > after and any(b["text"] == label for row in m["buttons"] for b in row)), None)
         return wait_for(found, f"a message with a {label!r} button; the bot sent {self.texts(user)}")
 
     def close(self):

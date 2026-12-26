@@ -72,7 +72,7 @@ command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 | `MPD_PORT`            | `6600`                                     |
 | `PLAYLISTS_DIR`       | `~/.local/share/mpd/playlists`             |
 | `LISTENING_HISTORY_URL` | `http://localhost:8737`                  |
-| `LISTENING_HISTORY_DB`  | `~/.local/share/oldaq-music/listening-history.db` |
+| `LISTENING_HISTORY_DB`  | `~/.local/share/rotation-fm/listening-history.db` |
 | `BEETSDIR`            | `~/.config/beets`                          |
 | `LIBRARIAN_INCOMING` | none: folders new music is copied into  |
 

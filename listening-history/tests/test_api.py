@@ -53,7 +53,7 @@ def test_stores_an_event_and_returns_it_with_an_id(url):
     assert status == 201
     assert stored["id"] == 1
     assert get(url) == [{"id": 1, "type": "start", "file": "A/1.flac", "time": "2026-12-24T20:00:00+00:00",
-                         "musicbrainz_trackid": "mbid", "listened": 0, "duration": 180.0}]
+                         "musicbrainz_trackid": "mbid", "listened": 0, "duration": 180.0, "utc_offset": 0}]
 
 
 def test_returns_events_oldest_first(url):
@@ -133,3 +133,50 @@ def test_events_survive_a_restart(database, url):
     post(url, {"type": "start", "file": "A/1.flac", "time": "2026-12-24T20:00:00+00:00"})
 
     assert files(Store(database).events()) == ["A/1.flac"]
+
+
+def test_the_local_offset_is_kept(url):
+    post(url, {"type": "start", "file": "A/1.flac", "time": "2026-12-25T22:30:00+01:00"})
+
+    [event] = get(url)
+    assert (event["time"], event["utc_offset"]) == ("2026-12-25T21:30:00+00:00", 60)
+
+
+def test_the_other_fields_come_back_as_they_were_sent(url):
+    post(url, {"type": "interrupt", "file": "A/1.flac", "time": "2026-12-25T22:30:00+01:00",
+               "listened": 12.5, "duration": 180.0, "reason": "another track"})
+    post(url, {"type": "seek", "file": "A/1.flac", "time": "2026-12-25T22:31:00+01:00", "from": 20.0, "to": 95.5})
+
+    interrupt, seek = get(url)
+    assert interrupt["reason"] == "another track" and interrupt["listened"] == 12.5
+    assert (seek["from"], seek["to"]) == (20.0, 95.5)
+
+
+@pytest.mark.parametrize("event", [
+    {"type": "volume", "from": 100, "to": 80},
+    {"type": "lost MPD"},
+    {"type": "found MPD"},
+])
+def test_events_about_no_track_need_no_file(url, event):
+    status, _ = post(url, event)
+
+    assert status == 201
+    assert get(url)[0]["type"] == event["type"]
+
+
+def test_a_database_from_before_gets_the_new_columns(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript("""CREATE TABLE events (id INTEGER PRIMARY KEY, time TEXT NOT NULL, type TEXT NOT NULL,
+        file TEXT NOT NULL, musicbrainz_trackid TEXT, listened REAL, duration REAL);
+        INSERT INTO events (time, type, file) VALUES ('2026-12-01T20:00:00+00:00', 'start', 'A/1.flac');""")
+    old.commit()
+    old.close()
+
+    store = Store(path)
+    store.add({"type": "volume", "time": "2026-12-25T21:30:00+00:00", "utc_offset": 60, "from": 90, "to": 80})
+
+    before, after = store.events()
+    assert (before["file"], before["utc_offset"]) == ("A/1.flac", None)
+    assert (after["type"], after["utc_offset"], after["to"]) == ("volume", 60, 80)

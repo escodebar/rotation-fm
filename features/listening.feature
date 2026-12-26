@@ -26,3 +26,12 @@ Feature: Listening is counted album by album
     And I skip during track 2
     And I let it play to the end
     Then "Top 10" lists "Summer 08"
+
+  Scenario: Pauses, the volume and why a track stopped are recorded
+    When I start "Love Letters"
+    And I pause for 2 seconds during track 1
+    And I set the volume to 80
+    And I stop during track 2
+    Then the listening history recorded "pause", "resume" and "volume", in that order
+    And the volume went from 100 to 80
+    And the last track was interrupted because it was "stopped"

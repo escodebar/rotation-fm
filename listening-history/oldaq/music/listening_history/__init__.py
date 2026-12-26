@@ -18,7 +18,8 @@ log = logging.getLogger(__name__)
 
 DEFAULT_URL = "http://localhost:8737"
 FIELDS = ("time", "type", "file", "musicbrainz_trackid", "listened", "duration")
-TYPES = ("start", "finish", "interrupt")
+TRACK_TYPES = ("start", "finish", "interrupt", "pause", "resume", "seek")
+TYPES = TRACK_TYPES + ("volume", "lost MPD", "found MPD")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -28,10 +29,13 @@ CREATE TABLE IF NOT EXISTS events (
     file                TEXT NOT NULL,
     musicbrainz_trackid TEXT,
     listened            REAL,
-    duration            REAL
+    duration            REAL,
+    utc_offset          INTEGER,  -- minutes; NULL for events from before it was kept
+    details             TEXT      -- JSON: the event's other fields
 );
 CREATE INDEX IF NOT EXISTS events_time ON events (time);
 """
+ADDED = {"utc_offset": "INTEGER", "details": "TEXT"}  # columns a database made earlier lacks
 
 
 class Store:
@@ -40,25 +44,40 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(path, check_same_thread=False)
         self.connection.executescript(SCHEMA)
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(events)")}
+        for column, kind in ADDED.items():
+            if column not in columns:
+                self.connection.execute(f"ALTER TABLE events ADD COLUMN {column} {kind}")
+        self.connection.commit()
         self.lock = threading.Lock()
 
     def add(self, event):
+        details = {k: v for k, v in event.items() if k not in FIELDS + ("id", "utc_offset")}
+        columns = FIELDS + ("utc_offset", "details")
         with self.lock, self.connection:
             cursor = self.connection.execute(
-                f"INSERT INTO events ({', '.join(FIELDS)}) VALUES ({', '.join('?' * len(FIELDS))})",
-                [event.get(field) for field in FIELDS],
+                f"INSERT INTO events ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",
+                # Events about no track: an empty file (databases made earlier require one).
+                [event.get(field) or ("" if field == "file" else event.get(field)) for field in FIELDS]
+                + [event.get("utc_offset"), json.dumps(details) if details else None],
             )
         return cursor.lastrowid
 
     def events(self, since=None, until=None):
-        query, params = f"SELECT id, {', '.join(FIELDS)} FROM events WHERE 1=1", []
+        query, params = f"SELECT id, {', '.join(FIELDS)}, utc_offset, details FROM events WHERE 1=1", []
         if since:
             query, params = query + " AND time >= ?", params + [since]
         if until:
             query, params = query + " AND time < ?", params + [until]
         with self.lock:
             rows = self.connection.execute(query + " ORDER BY time, id", params).fetchall()
-        return [dict(zip(("id",) + FIELDS, row)) for row in rows]
+        events = []
+        for row in rows:
+            *fields, details = row
+            event = {**json.loads(details or "{}"), **dict(zip(("id",) + FIELDS + ("utc_offset",), fields))}
+            event["file"] = event["file"] or None
+            events.append(event)
+        return events
 
 
 def utc(time):
@@ -76,11 +95,11 @@ def validate(event):
         return "expected a JSON object"
     if event.get("type") not in TYPES:
         return f"type must be one of {', '.join(TYPES)}"
-    if not event.get("file"):
+    if event["type"] in TRACK_TYPES and not event.get("file"):
         return "file is required"
     time = event.get("time")
     if time is None:
-        event["time"] = datetime.now(timezone.utc).isoformat()
+        parsed = datetime.now().astimezone()
     else:
         try:
             parsed = datetime.fromisoformat(time)
@@ -88,7 +107,8 @@ def validate(event):
             return "time must be an ISO 8601 timestamp"
         if parsed.tzinfo is None:
             return "time must include a timezone"
-        event["time"] = parsed.astimezone(timezone.utc).isoformat()
+    event["time"] = parsed.astimezone(timezone.utc).isoformat()
+    event["utc_offset"] = int(parsed.utcoffset().total_seconds() // 60)  # where it happened
     return None
 
 
@@ -134,7 +154,7 @@ def handler(store):
 
 def default_db():
     data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data_home) / "oldaq-music" / "listening-history.db"
+    return Path(data_home) / "rotation-fm" / "listening-history.db"
 
 
 def main():

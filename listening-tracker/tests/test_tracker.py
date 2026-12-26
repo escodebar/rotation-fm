@@ -150,3 +150,82 @@ def test_events_carry_what_the_history_stores():
         "listened": 180.0,
         "duration": 180.0,
     }
+
+
+# --- Why a track stopped, pauses, seeks, the volume, losing MPD ------------------
+
+
+def types(events):
+    return [e["type"] for e in events]
+
+
+def test_an_interrupt_says_why():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1))
+    chose = tracker.update(at(30), "play", song(2))
+    stopped = tracker.update(at(60), "stop", None)
+
+    assert [(e["type"], e.get("reason")) for e in chose + stopped] == [
+        ("interrupt", "another track"), ("start", None), ("interrupt", "stopped")]
+
+
+def test_losing_mpd_says_so():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1))
+
+    lost = tracker.lost(at(30))
+
+    assert [(e["type"], e.get("reason")) for e in lost] == [("interrupt", "MPD went away"), ("lost MPD", None)]
+    assert types(tracker.found(at(90))) == ["found MPD"]
+
+
+def test_pausing_and_playing_again():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1), elapsed=0.0)
+    pause = tracker.update(at(40), "pause", song(1), elapsed=40.0)
+    resume = tracker.update(at(100), "play", song(1), elapsed=40.0)
+
+    assert [(e["type"], e["position"]) for e in pause + resume] == [("pause", 40.0), ("resume", 40.0)]
+    assert resume[0]["paused"] == 60.0
+
+
+def test_jumping_within_a_track_is_a_seek():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1), elapsed=0.0)
+    forward = tracker.update(at(10), "play", song(1), elapsed=95.0)
+    back = tracker.update(at(20), "play", song(1), elapsed=30.0)
+
+    assert [(e["type"], e["from"], e["to"]) for e in forward + back] == [("seek", 10.0, 95.0), ("seek", 105.0, 30.0)]
+
+
+def test_playing_on_is_not_a_seek():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1), elapsed=0.0)
+
+    assert tracker.update(at(60), "play", song(1), elapsed=60.4) == []
+
+
+def test_the_volume_changing():
+    tracker = Tracker()
+    first = tracker.update(at(0), "play", song(1), elapsed=0.0, volume=100)
+    lower = tracker.update(at(5), "play", song(1), elapsed=5.0, volume=80)
+
+    assert types(first) == ["start"]  # the volume it found is not a change
+    assert [(e["type"], e["from"], e["to"]) for e in lower] == [("volume", 100, 80)]
+    assert "file" not in lower[0]
+
+
+def test_without_a_mixer_there_is_no_volume():
+    tracker = Tracker()
+    tracker.update(at(0), "play", song(1), volume=-1)
+
+    assert tracker.update(at(5), "play", song(1), volume=-1) == []
+
+
+def test_events_carry_the_local_time_with_its_offset():
+    zurich = timezone(timedelta(hours=1))
+    tracker = Tracker()
+
+    [start] = tracker.update(datetime(2026, 12, 25, 22, 30, tzinfo=zurich), "play", song(1))
+
+    assert start["time"] == "2026-12-25T22:30:00+01:00"

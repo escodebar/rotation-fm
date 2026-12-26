@@ -9,12 +9,24 @@ MPD's player state and writes events to the listening history.
   stop).
 - A track that starts playing: `start`.
 - A track that played to its end: `finish`.
-- A track that stopped before its end (another track chosen, playback
-  stopped): `interrupt`, with how far it got.
+- A track that stopped before its end: `interrupt`, with how far it got and
+  why (`reason`): `another track` was chosen, playback was `stopped`, or
+  `MPD went away`.
+- Pausing: `pause`, with how far into the track (`position`, seconds).
+  Playing again: `resume`, with the position and how long it was paused
+  (`paused`, seconds).
+- Jumping within a track: `seek`, `from` one position `to` another.
+- The volume changing, however it was changed (dj, the bot, `mpc`, a phone
+  app): `volume`, `from` and `to` (percent). Only with a mixer in MPD.
+- Losing MPD: `lost MPD`; reaching it again (also when the tracker starts):
+  `found MPD`. Between the two, nothing could be recorded.
 - Time spent paused doesn't count as listened.
 - Seeking to the end of a track doesn't count as finishing it.
 - If MPD goes away, the current track is closed off and the listener keeps
   retrying every 10 seconds.
+
+Every event carries the local time with its offset from UTC, so the history
+knows a Friday night from a Saturday morning.
 
 ## Running it
 

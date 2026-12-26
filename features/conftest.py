@@ -114,6 +114,34 @@ def pause(system, seconds, track):
     system.mpd("pause", 0)
 
 
+@when(parsers.parse("I set the volume to {volume:d}"))
+def set_volume(system, volume):
+    assert system.run("dj", "volume", str(volume)).returncode == 0, system.output
+
+
+@then(parsers.re(r'the listening history recorded (?P<kinds>.+), in that order'))
+def history_recorded(system, kinds):
+    from system import wait_for
+    expected = titles(kinds)
+
+    def recorded():
+        return [e["type"] for e in system.events() if e["type"] in expected]
+    wait_for(lambda: recorded() == expected, f"the history to record {expected}; it has {recorded()}")
+
+
+@then(parsers.parse("the volume went from {before:d} to {after:d}"))
+def volume_went(system, before, after):
+    [change] = [e for e in system.events() if e["type"] == "volume"]
+    assert (change["from"], change["to"]) == (before, after)
+
+
+@then(parsers.parse('the last track was interrupted because it was "{reason}"'))
+def interrupted_because(system, reason):
+    from system import wait_for
+    wait_for(lambda: system.events()[-1]["type"] == "interrupt", "the history to record the interrupt")
+    assert system.events()[-1]["reason"] == reason
+
+
 @when("I let it play to the end")
 def play_to_the_end(system):
     system.wait_until_stopped()

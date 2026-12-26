@@ -23,9 +23,10 @@ Albums are described by artist, title, MusicBrainz album id (when the files
 have one) and the path of one of their files, so they can be matched across
 databases even after a re-import.
 
-Applications record whether what they were asked to do worked. Several record
-the same action (the bot asks dj to skip; MPD hears the next album), and
-comparing them shows where something went wrong.
+Each application records what happened in it, as it saw it. Several record
+the same action (in the bot, someone pressed skip; dj skipped; MPD started the
+next album). Comparing them is left to whoever analyses the data later, not
+to the applications.
 
 ## Never in the way
 

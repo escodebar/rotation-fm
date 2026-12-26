@@ -612,24 +612,20 @@ def recording(tmp_path, guest_list=None):
     return context, lambda: read(tmp_path / "bot" / "events.sqlite")
 
 
-def test_what_someone_pressed_is_recorded_with_dj_s_answer(tmp_path, monkeypatch):
+def test_what_someone_pressed_is_recorded_whatever_dj_makes_of_it(tmp_path, monkeypatch):
     context, events = recording(tmp_path)
-    runs = iter([(True, "Playing Metronomy - Summer 08"), (False, "dj: nothing is playing")])
 
-    async def run(program, *args, env=None):
-        assert env["DJ_WHO"] == f"telegram:{ME}"
-        return next(runs)
+    async def command(program, *args, env=None):
+        assert env["DJ_WHO"] == f"telegram:{ME}"  # dj records what it did, for whom
+        return "dj: nothing is playing"
 
-    monkeypatch.setattr(bot_module, "run", run)
-    run_twice = [act(Chat(ME), context, "skip", "skip") for _ in range(2)]
-    assert [asyncio.run(c) for c in run_twice] == ["Playing Metronomy - Summer 08", "dj: nothing is playing"]
+    monkeypatch.setattr(bot_module, "command", command)
+    assert run(act(Chat(ME), context, "skip", "skip")) == "dj: nothing is playing"
 
-    first, second = events()
-    assert (first["kind"], first["result"], first["who"], first["via"]) == ("pressed", "done", f"telegram:{ME}",
+    [event] = events()
+    assert (event["kind"], event["result"], event["who"], event["via"]) == ("pressed", "done", f"telegram:{ME}",
                                                                              "telegram")
-    assert first["details"] == {"role": "admin", "action": "skip", "asked": ["skip"],
-                                "answer": "Playing Metronomy - Summer 08"}
-    assert second["result"] == "dj: nothing is playing"
+    assert event["details"] == {"role": "admin", "action": "skip", "asked": ["skip"]}
 
 
 def test_a_highlight_is_the_track_playing(tmp_path, monkeypatch):

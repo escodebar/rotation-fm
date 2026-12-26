@@ -41,7 +41,8 @@ Decisions so far:
   (`events/` holds the shared code, not a shared database). Recording is
   optional: an application works the same when its database can't be
   written. Events record who acted, through what, and whether it worked;
-  several applications recording the same action is fine, it's a check.
+  several applications recording the same action is fine. Comparing them is
+  the analysis's job, later, not the applications'.
 - The library (the music directory and beets' database) is data; the
   librarian is the only component that changes it. The others only read it:
   dj through MPD, the curator through beets' database. dj plays,

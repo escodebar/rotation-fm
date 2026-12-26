@@ -124,7 +124,7 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 
 | Event              | Details                                                    |
 |--------------------|------------------------------------------------------------|
-| `pressed`          | a button or command that runs dj (skip, play, shuffle, queue, play now, play next, volume), what was asked, and dj's answer |
+| `pressed`          | a button or command that runs dj (skip, play, shuffle, queue, play now, play next, volume), and what was asked |
 | `opened player`    | `/start`                                                   |
 | `browsed`          | the albums, an artist, an album's card, the playlists, a playlist's card |
 | `highlighted`      | the track playing, and its album                           |
@@ -137,10 +137,9 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 | `answered`         | an import question: the album and the decision             |
 | `checked`          | an album, and what the librarian found                     |
 
-The result is `done`, or what went wrong: for `pressed`, dj's answer when dj
-failed. dj records the same actions in its own log, so the two can be
-compared: a skip pressed on the phone that dj never recorded points at the
-bot not reaching dj. `TELEGRAM_EVENTS=off` records nothing.
+The result is `done`, or what went wrong in the bot itself (`nothing is
+playing` for a highlight). A press is recorded as pressed; whether dj then did
+it is in dj's own log. `TELEGRAM_EVENTS=off` records nothing.
 
 ## Albums it can't place
 

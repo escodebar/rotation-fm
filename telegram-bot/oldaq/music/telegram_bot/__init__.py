@@ -71,34 +71,27 @@ async def librarian(*args):
 
 
 async def command(program, *args, env=None):
-    return (await run(program, *args, env=env))[1]
-
-
-async def run(program, *args, env=None):
-    """Run a program: whether it worked, and what it printed."""
     try:
         process = await asyncio.create_subprocess_exec(
             program, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env
         )
     except FileNotFoundError:
-        return False, f"{program} is not installed where the bot runs."
+        return f"{program} is not installed where the bot runs."
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout=600)
     except asyncio.TimeoutError:
         process.kill()
-        return False, f"{program} took too long."
+        return f"{program} took too long."
     lines = output.decode().splitlines()
     # Not for the phone: notices meant for whoever maintains the setup.
     hidden = ("deprecated", ": warning: could not record")
-    return process.returncode == 0, "\n".join(line for line in lines if not any(h in line for h in hidden)).strip()
+    return "\n".join(line for line in lines if not any(h in line for h in hidden)).strip()
 
 
 async def act(update, context, action, *args):
-    """Run dj for someone, and record what they pressed and how dj answered."""
-    ok, answer = await run("dj", *args, env=acting(update.effective_user))
-    record(context, update.effective_user, "pressed", "done" if ok else (answer or "failed"),
-           action=action, asked=list(args), answer=answer)
-    return answer
+    """Run dj for someone, and record what they pressed (dj records what it did)."""
+    record(context, update.effective_user, "pressed", action=action, asked=list(args))
+    return await command("dj", *args, env=acting(update.effective_user))
 
 
 def role(context, user_id):

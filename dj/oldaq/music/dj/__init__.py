@@ -157,10 +157,20 @@ def status(client):
     volume = volume_of(mpd_status)
     end = current_album_end(client, state)  # the same state: music may start meanwhile
     if end is None:
-        return {"state": "stop", "album": None, "next": None, "volume": volume}
+        return {"state": "stop", "album": None, "next": None, "volume": volume, "track": None}
     queue = client.playlistinfo()
-    return {"state": state, "album": described(client.currentsong()),
-            "next": described(queue[end]) if end < len(queue) else None, "volume": volume}
+    song = client.currentsong()
+    return {"state": state, "album": described(song),
+            "next": described(queue[end]) if end < len(queue) else None, "volume": volume,
+            "track": track_of(song)}
+
+
+def track_of(song):
+    """The track playing, for the status: the bot's highlights."""
+    if not song:
+        return None
+    return {"title": first(song.get("title")) or None, "number": number(first(song.get("track", "0"))),
+            "file": song.get("file"), "musicbrainz_trackid": first(song.get("musicbrainz_trackid")) or None}
 
 
 def volume(client, change=None, details=None):
@@ -197,9 +207,10 @@ def print_status(client, as_json=False, follow=False):
     last = None
     while True:
         current = status(client)
-        if current != last:  # a new track of the same album changes nothing
+        compared = {k: v for k, v in current.items() if k != "track"}
+        if compared != last:  # a new track of the same album changes nothing
             print(json.dumps(current) if as_json else status_text(current), flush=True)
-            last = current
+            last = compared
         if not follow:
             return
         client.idle("player", "playlist", "mixer")

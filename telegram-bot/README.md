@@ -40,9 +40,13 @@ playing, and buttons to control it.
 ▶ Metronomy - Love Letters
 Next: Metronomy - Summer 08
 
-[ ⏭ Skip ]  [ 💿 Albums ]  [ 📋 Playlists ]
+[ ⏭ Skip ]  [ ⭐ ]  [ 💿 Albums ]  [ 📋 Playlists ]
 [🟩][🟩][🟩][🟩][⬜][⬜][⬜][⬜]
 ```
+
+⭐ marks the track playing as a highlight: the player says which one
+("⭐ Night Thoughts: 3. Track 3"). Nothing changes in the music; the bot
+records who liked which track, and when (see [what it records](#what-it-records)).
 
 The last row is the volume: eight levels, the quietest on the left, the
 loudest on the right. Tapping one sets it (`dj volume`); the levels up to the
@@ -111,6 +115,33 @@ The bot replies with what dj printed. When it runs dj, it tells dj who's
 acting (`DJ_WHO=telegram:<id>`, their name, `DJ_VIA=telegram`), so dj's
 [events](../dj/README.md#what-it-records) say who played or skipped what.
 
+## What it records
+
+The bot keeps its own log of what people do with it (see
+[events](../events/README.md)), in `$TELEGRAM_STATE/events.sqlite`. Each event
+says who (their Telegram id and name) and their role: `admin`, `guest`, or
+`stranger` for someone not let in.
+
+| Event              | Details                                                    |
+|--------------------|------------------------------------------------------------|
+| `pressed`          | a button or command that runs dj (skip, play, shuffle, queue, play now, play next, volume), what was asked, and dj's answer |
+| `opened player`    | `/start`                                                   |
+| `browsed`          | the albums, an artist, an album's card, the playlists, a playlist's card |
+| `highlighted`      | the track playing, and its album                           |
+| `asked to join`    | someone the bot doesn't know wrote to it                   |
+| `let in`           | the guest, `tonight` or `for good`                         |
+| `turned away`      | someone an admin refused                                   |
+| `removed guest`, `forgot refusal` | from `/guests`                              |
+| `not allowed`      | a guest tried something only admins may do                 |
+| `imported`         | `/import`, and the librarian's report                      |
+| `answered`         | an import question: the album and the decision             |
+| `checked`          | an album, and what the librarian found                     |
+
+The result is `done`, or what went wrong: for `pressed`, dj's answer when dj
+failed. dj records the same actions in its own log, so the two can be
+compared: a skip pressed on the phone that dj never recorded points at the
+bot not reaching dj. `TELEGRAM_EVENTS=off` records nothing.
+
 ## Albums it can't place
 
 When an import skips albums (no confident match), the bot asks about each one.
@@ -151,6 +182,7 @@ and the guests they let in, can make it do anything.
 | `TELEGRAM_BOT_TOKEN_FILE`| file holding the token (or `TELEGRAM_BOT_TOKEN`) |
 | `TELEGRAM_ALLOWED_USERS` | none: the admins' user ids, separated by commas or spaces |
 | `TELEGRAM_ALLOWED_USERS_FILE` | file with more admins, to keep them out of your configuration |
-| `TELEGRAM_STATE`         | `~/.local/share/rotation-fm/telegram-bot`: where it keeps the guests |
+| `TELEGRAM_STATE`         | `~/.local/share/rotation-fm/telegram-bot`: where it keeps the guests and its events |
+| `TELEGRAM_EVENTS`        | on; `off` records nothing                     |
 | `TELEGRAM_VOLUME_RANGE`  | none: the range of the sound card's volume control in dB (see [the player](#the-player)) |
 | `TELEGRAM_API_URL`       | `https://api.telegram.org`                    |

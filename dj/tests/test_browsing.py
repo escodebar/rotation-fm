@@ -35,8 +35,19 @@ def test_status_of_the_last_album_has_no_next(client):
     dj.queue(client, "Love Letters")
     client.pause(1)
 
-    assert dj.status(client) == {"state": "pause", "album": album("Metronomy", "Love Letters"), "next": None,
-                                 "volume": 100}
+    current = dj.status(client)
+    assert current.pop("track")["number"] == 1
+    assert current == {"state": "pause", "album": album("Metronomy", "Love Letters"), "next": None, "volume": 100}
+
+
+def test_status_has_the_track_playing(client):
+    dj.queue(client, "Love Letters")
+    client.next()
+
+    track = dj.status(client)["track"]
+
+    assert track["number"] == 2 and track["file"].startswith("Metronomy/Love Letters/")
+    assert track["title"]
 
 
 def test_status_follows_album_changes_but_not_track_changes(client, mpd_server, monkeypatch):
@@ -114,7 +125,8 @@ def test_status_asks_mpd_for_its_state_once(client):
         def __getattr__(self, name):
             return getattr(client, name)
 
-    assert dj.status(StartsMeanwhile()) == {"state": "stop", "album": None, "next": None, "volume": 100}
+    assert dj.status(StartsMeanwhile()) == {"state": "stop", "album": None, "next": None, "volume": 100,
+                                            "track": None}
 
 
 @pytest.mark.parametrize("command", ["import", "pending", "resolve"])

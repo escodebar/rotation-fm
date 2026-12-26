@@ -70,3 +70,21 @@ def test_a_database_it_cannot_write_only_gets_a_warning_once(tmp_path, capsys):
     out, err = capsys.readouterr()
     assert out == ""
     assert err.count("dj: warning: could not record what happened") == 1
+
+
+def test_an_application_acting_for_many_says_who_with_each_event(tmp_path):
+    log = Events("telegram-bot", environ={"TELEGRAM_STATE": str(tmp_path / "bot")}, clock=friday_night,
+                 prefix="TELEGRAM")
+
+    log.record("highlighted", actor=("telegram:222", "Ana (@ana)", "telegram"), track="Track 3")
+
+    [event] = read(tmp_path / "bot" / "events.sqlite")
+    assert (event["who"], event["who_name"], event["via"]) == ("telegram:222", "Ana (@ana)", "telegram")
+    assert event["details"] == {"track": "Track 3"}
+
+
+def test_the_prefix_names_the_variables(tmp_path):
+    Events("telegram-bot", environ={"TELEGRAM_STATE": str(tmp_path / "bot"), "TELEGRAM_EVENTS": "off"},
+           prefix="TELEGRAM").record("highlighted")
+
+    assert not (tmp_path / "bot").exists()

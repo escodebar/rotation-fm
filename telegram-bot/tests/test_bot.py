@@ -572,7 +572,7 @@ def test_a_volume_between_levels_shows_the_closest():
 def test_without_a_mixer_the_player_has_no_volume_bar():
     status = {"state": "play", "album": None, "next": None, "volume": None}
 
-    assert labels(player_buttons(status)) == ["⏭ Skip", "💿 Albums", "📋 Playlists"]
+    assert labels(player_buttons(status)) == ["⏭ Skip", "⭐", "💿 Albums", "📋 Playlists"]
 
 
 # --- Telling dj who's acting ----------------------------------------------------
@@ -596,3 +596,103 @@ def test_the_phone_isnt_shown_that_an_event_could_not_be_recorded(tmp_path):
     script.chmod(0o755)
 
     assert run(command(str(script))) == "Playing Metronomy - Love Letters"
+
+
+# --- What the bot records -----------------------------------------------------
+
+from oldaq.music.events import Events, read  # noqa: E402
+from oldaq.music.telegram_bot import act, admit_button, highlight  # noqa: E402
+
+
+def recording(tmp_path, guest_list=None):
+    """A context whose events go to a temporary database."""
+    events = Events("telegram-bot", environ={"TELEGRAM_STATE": str(tmp_path / "bot")}, prefix="TELEGRAM")
+    context = SimpleNamespace(bot=Bot(), bot_data={"events": events, "admins": {ME, FRIEND},
+                                                    "guests": guest_list or guests(tmp_path)})
+    return context, lambda: read(tmp_path / "bot" / "events.sqlite")
+
+
+def test_what_someone_pressed_is_recorded_with_dj_s_answer(tmp_path, monkeypatch):
+    context, events = recording(tmp_path)
+    runs = iter([(True, "Playing Metronomy - Summer 08"), (False, "dj: nothing is playing")])
+
+    async def run(program, *args, env=None):
+        assert env["DJ_WHO"] == f"telegram:{ME}"
+        return next(runs)
+
+    monkeypatch.setattr(bot_module, "run", run)
+    run_twice = [act(Chat(ME), context, "skip", "skip") for _ in range(2)]
+    assert [asyncio.run(c) for c in run_twice] == ["Playing Metronomy - Summer 08", "dj: nothing is playing"]
+
+    first, second = events()
+    assert (first["kind"], first["result"], first["who"], first["via"]) == ("pressed", "done", f"telegram:{ME}",
+                                                                             "telegram")
+    assert first["details"] == {"role": "admin", "action": "skip", "asked": ["skip"],
+                                "answer": "Playing Metronomy - Summer 08"}
+    assert second["result"] == "dj: nothing is playing"
+
+
+def test_a_highlight_is_the_track_playing(tmp_path, monkeypatch):
+    context, events = recording(tmp_path)
+    status = {"state": "play", "album": {"artist": "Suede", "album": "Night Thoughts"}, "next": None,
+              "volume": 100, "track": {"title": "Outsiders", "number": 3, "file": "Suede/Night Thoughts/03.flac",
+                                       "musicbrainz_trackid": None}}
+    monkeypatch.setattr(bot_module, "dj", answers(json.dumps(status))[0])
+
+    note = run(highlight(context, Chat(FRIEND).effective_user))
+
+    assert note == "⭐ Night Thoughts: 3. Outsiders"
+    [event] = events()
+    assert (event["kind"], event["who"]) == ("highlighted", f"telegram:{FRIEND}")
+    assert event["details"]["track"]["title"] == "Outsiders"
+    assert event["details"]["album"] == {"artist": "Suede", "album": "Night Thoughts"}
+
+
+def test_a_highlight_when_nothing_plays(tmp_path, monkeypatch):
+    context, events = recording(tmp_path)
+    stopped = {"state": "stop", "album": None, "next": None, "volume": 100, "track": None}
+    monkeypatch.setattr(bot_module, "dj", answers(json.dumps(stopped))[0])
+
+    assert run(highlight(context, Chat(ME).effective_user)) == "Nothing is playing."
+    assert events()[0]["result"] == "nothing is playing"
+
+
+def test_a_guest_trying_what_only_admins_may_is_recorded(tmp_path):
+    guest_list = guests(tmp_path)
+    let_in(guest_list)
+    context, events = recording(tmp_path, guest_list)
+    chat = Chat(STRANGER)
+    chat.text = "/import"
+
+    with pytest.raises(ApplicationHandlerStop):
+        run(only_for({ME, FRIEND}, guest_list)(chat, context))
+
+    [event] = events()
+    assert (event["kind"], event["details"]) == ("not allowed", {"role": "guest", "asked": "/import"})
+
+
+def test_someone_asking_to_join_is_recorded_once(tmp_path):
+    guest_list = guests(tmp_path)
+    context, events = recording(tmp_path, guest_list)
+    for _ in range(2):
+        with pytest.raises(ApplicationHandlerStop):
+            run(only_for({ME, FRIEND}, guest_list)(Chat(STRANGER), context))
+
+    assert [(e["kind"], e["details"]["role"]) for e in events()] == [("asked to join", "stranger")]
+
+
+def test_letting_someone_in_records_who_and_until_when(tmp_path):
+    guest_list = guests(tmp_path)
+    context, events = recording(tmp_path, guest_list)
+    run(guest_list.ask(Bot(), SimpleNamespace(id=STRANGER, first_name="Ana", username=None), {ME}))
+    press = Chat(ME, data=f"admit:{STRANGER}:night")
+    press.from_user = press.effective_user
+
+    async def edit_message_text(*args, **kwargs):
+        pass
+    context.bot.edit_message_text = edit_message_text
+    run(admit_button(SimpleNamespace(callback_query=press, effective_user=press.effective_user), context))
+
+    [event] = events()
+    assert (event["kind"], event["who"]) == ("let in", f"telegram:{ME}")
+    assert event["details"] == {"role": "admin", "guest": STRANGER, "name": "Ana", "until": "tonight"}

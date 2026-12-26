@@ -131,3 +131,12 @@ Feature: The player in Telegram
     When I tap volume level 8
     Then the volume bar shows "🟩🟩🟩🟩🟩🟩🟩🟩"
     And MPD's volume is 100
+
+  Scenario: Marking the track playing as a highlight
+    Given I queue "Love Letters"
+    And the music is paused
+    When I open the player
+    Then the player says "⏸ Metronomy - Love Letters"
+    When I press "⭐"
+    Then the player says "⭐ Love Letters: 1. Track 1\n\n⏸ Metronomy - Love Letters"
+    And the bot recorded that I highlighted track 1 of "Love Letters"

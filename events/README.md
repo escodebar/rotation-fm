@@ -36,13 +36,14 @@ its answer and exit status are the same as without it. `<APP>_EVENTS=off`
 
 ## Where
 
-`$<APP>_STATE/events.sqlite`, by default
+`$<APP>_STATE/events.sqlite` (the bot's prefix is `TELEGRAM`), by default
 `~/.local/share/rotation-fm/<app>/events.sqlite`, readable only by the user
 running the application. SQLite: `sqlite3 events.sqlite 'select * from events'`.
 
 ## Who
 
 Without being told otherwise, the one acting is the user running the
-application, through the terminal. An application that runs another passes
+application, through the terminal. An application acting for many people
+(the bot) says who with each event. An application that runs another passes
 on who's acting: `<APP>_WHO`, `<APP>_WHO_NAME` and `<APP>_VIA` (the bot sets
 `DJ_WHO=telegram:<id>`, `DJ_WHO_NAME` and `DJ_VIA=telegram` when it runs dj).

@@ -370,6 +370,35 @@ def dj_recorded(system, kinds):
     assert events() == [(kind, "done", f"telegram:{ME}", "telegram") for kind in expected]
 
 
+@given("the music is paused")
+def paused(system):
+    from system import wait_for
+    system.mpd("pause", 1)
+    wait_for(lambda: system.state() == "pause", "MPD to pause")
+
+
+@then(parsers.parse('the bot recorded that I highlighted track {track:d} of "{album}"'))
+def bot_recorded_highlight(system, track, album):
+    import json
+    import sqlite3
+    from system import wait_for
+    path = system.root / "home" / ".local/share/rotation-fm/telegram-bot/events.sqlite"
+
+    def highlights():
+        if not path.exists():
+            return []
+        database = sqlite3.connect(path)
+        try:
+            return database.execute("select who, details from events where kind = 'highlighted'").fetchall()
+        finally:
+            database.close()
+    wait_for(highlights, "the bot to record a highlight")
+    [(who, details)] = highlights()
+    details = json.loads(details)
+    assert who == f"telegram:{ME}"
+    assert (details["track"]["number"], details["album"]["album"]) == (track, album)
+
+
 @then(parsers.parse('the bot tells my friend "{text}"'))
 def bot_tells_friend(system, text):
     system.telegram.wait_for_reply(FRIEND, text)

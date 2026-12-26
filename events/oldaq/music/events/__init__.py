@@ -33,9 +33,9 @@ class Events:
     $DJ_STATE/events.sqlite, off with DJ_EVENTS=off, and acting for whoever
     DJ_WHO, DJ_WHO_NAME and DJ_VIA name (the user, at the terminal, if unset)."""
 
-    def __init__(self, app, environ=None, clock=now):
+    def __init__(self, app, environ=None, clock=now, prefix=None):
         environ = os.environ if environ is None else environ
-        prefix = app.upper().replace("-", "_")
+        prefix = prefix or app.upper().replace("-", "_")
         self.app, self.clock = app, clock
         self.enabled = environ.get(f"{prefix}_EVENTS", "on").lower() not in ("off", "0", "no", "false")
         state = environ.get(f"{prefix}_STATE") or Path.home() / ".local/share/rotation-fm" / app
@@ -45,8 +45,12 @@ class Events:
         self.via = environ.get(f"{prefix}_VIA") or "terminal"
         self.warned = False
 
-    def record(self, kind, result="done", **details):
-        """Add an event; on any trouble, warn once and carry on."""
+    def actor(self):
+        return self.who, self.who_name, self.via
+
+    def record(self, kind, result="done", *, actor=None, **details):
+        """Add an event; on any trouble, warn once and carry on. actor is
+        (who, name, via), for an application acting for many people."""
         if not self.enabled:
             return
         try:
@@ -64,8 +68,8 @@ class Events:
                     database.execute(
                         "insert into events (time, utc_offset, kind, result, who, who_name, via, details)"
                         " values (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (utc, int(offset.total_seconds() // 60), kind, result, self.who, self.who_name,
-                         self.via, json.dumps(details, ensure_ascii=False)))
+                        (utc, int(offset.total_seconds() // 60), kind, result, *(actor or self.actor()),
+                         json.dumps(details, ensure_ascii=False)))
             finally:
                 database.close()
         except Exception as error:  # never in the way

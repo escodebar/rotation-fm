@@ -3,6 +3,7 @@
   python3Packages,
   dj,
   librarian,
+  events,
 }:
 python3Packages.buildPythonApplication {
   pname = "rotation-fm-telegram-bot";
@@ -15,7 +16,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.python-telegram-bot];
+  dependencies = [python3Packages.python-telegram-bot events];
 
   # The music goes through dj, the library through the librarian.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian])];

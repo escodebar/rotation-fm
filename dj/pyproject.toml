@@ -1,5 +1,5 @@
 [project]
-name = "oldaq-music-dj"
+name = "rotation-fm-dj"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Plays the playlists album by album through MPD"

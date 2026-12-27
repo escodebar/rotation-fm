@@ -1,5 +1,5 @@
 [project]
-name = "oldaq-music-curator"
+name = "rotation-fm-curator"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Writes the playlists as m3u files"

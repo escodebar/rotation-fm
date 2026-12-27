@@ -13,7 +13,8 @@ Feature: Controlling the music from Telegram
 
   Scenario: dj records who played and skipped from the phone
     When I play "Love Letters" by Metronomy from the library
-    And I press "⏭ Skip"
+    Then "Love Letters" is playing
+    When I press "⏭ Skip"
     Then nothing is playing
     And dj recorded "queued", then "skipped", done by me through Telegram
 

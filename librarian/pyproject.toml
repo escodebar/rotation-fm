@@ -1,5 +1,5 @@
 [project]
-name = "oldaq-music-librarian"
+name = "rotation-fm-librarian"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Keeps the music library: imports new music and asks about albums it can't place"

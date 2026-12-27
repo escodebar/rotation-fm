@@ -1,4 +1,5 @@
-"""Librarian: keeps the music library: imports new music, removes broken albums.
+"""Librarian: keeps the music library: imports new music, removes broken albums,
+keeps beets and the music folder matching.
 
 Albums beets matches confidently are imported. The others are skipped and kept
 as *pending*, with beets' suggestions, until someone decides what to do.
@@ -10,6 +11,7 @@ user's beets configuration and plugins (e.g. mpdupdate) apply as usual. The
 beets Python API is only used to collect suggestions, which writes nothing.
 """
 
+from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 import argparse
@@ -17,6 +19,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -82,6 +86,7 @@ class Pending:
     tracks: int
     tagged_as: str  # what the files' own tags say
     suggestions: list = field(default_factory=list)
+    in_library: bool = False  # a folder in the music directory no album knows, found tidying up
 
     @staticmethod
     def id_for(path):
@@ -295,6 +300,177 @@ def removed_text(removed):
     return [f"Removed {entry['album']}: " + "; ".join(entry["problems"]) for entry in removed]
 
 
+# --- Tidying up ------------------------------------------------------------------
+
+MUSIC = {".flac", ".mp3", ".m4a", ".mp4", ".aac", ".alac", ".ogg", ".oga", ".opus", ".wav", ".aif",
+         ".aiff", ".ape", ".wv", ".mpc", ".wma", ".dsf", ".dff"}
+
+
+def is_music(path):
+    return path.suffix.lower() in MUSIC
+
+
+def music_directory(library):
+    return Path(os.fsdecode(library.directory))
+
+
+def known_files(library):
+    return {Path(os.fsdecode(item.path)) for item in library.items()}
+
+
+def remove_entry(album, delete):
+    """Remove an album from beets (through its command line, so plugins such as
+    mpdupdate apply), deleting its files or not."""
+    subprocess.run(["beet", "remove", "--force", *(["--delete"] if delete else []), "--album", f"id:{album.id}"],
+                   capture_output=True, text=True, check=True)
+
+
+def prune(folder, top):
+    """Remove empty folders from folder up to (not including) top."""
+    while folder != top and folder.is_relative_to(top):
+        try:
+            folder.rmdir()
+        except OSError:
+            return
+        folder = folder.parent
+
+
+def tidy_entries(library):
+    """Remove the albums that don't match their files; [{"album", "problems"}]."""
+    top = music_directory(library)
+    albums = sorted(library.albums(), key=lambda a: a.id)
+    files = {a.id: [Path(os.fsdecode(i.path)) for i in a.items()] for a in albums}
+    users = defaultdict(set)  # file -> the albums still in beets that use it
+    for album_id, paths in files.items():
+        for path in paths:
+            users[path].add(album_id)
+    removed = []
+    for album in albums:
+        paths = files[album.id]
+        others = {path: users[path] - {album.id} for path in paths}
+        there = [path for path in paths if path.exists()]
+        about, album_name = identity(album), name_of(album)  # beets can't say once it's removed
+        if not there:
+            found = ["every file is missing"]
+            remove_entry(album, delete=False)
+        elif all(any(o < album.id for o in others[path]) for path in paths):
+            found = ["a second entry for the same files"]
+            remove_entry(album, delete=False)
+        elif len(there) < len(paths):
+            found = [f"{path.name}: the file is missing" for path in paths if not path.exists()]
+            if not any(others[path] for path in there):
+                remove_entry(album, delete=True)
+            else:  # never delete what another album still uses
+                remove_entry(album, delete=False)
+                for path in there:
+                    if not others[path]:
+                        path.unlink()
+                for folder in {path.parent for path in there}:
+                    prune(folder, top)
+        else:
+            continue
+        for path in paths:
+            users[path].discard(album.id)
+        removed.append({"album": album_name, "problems": found})
+        record("removed", album=about, problems=found, when="tidying up")
+    return removed
+
+
+def tagged_as(path):
+    from mediafile import MediaFile
+    try:
+        tags = MediaFile(str(path))
+        return f"{tags.albumartist or tags.artist} - {tags.album}"
+    except Exception:
+        return ""
+
+
+def unknown_folders(library):
+    """{folder: [its music files no album knows]} in the music directory."""
+    top, known = music_directory(library), known_files(library)
+    incoming = [i.path.resolve() for i in incoming_folders()]
+    found = {}
+    for root, folders, names in os.walk(top):
+        root = Path(root)
+        folders[:] = sorted(f for f in folders if not f.startswith(".") and (root / f).resolve() not in incoming)
+        unknown = sorted(root / n for n in names if is_music(root / n) and root / n not in known)
+        if unknown:
+            found[root] = unknown
+    return found
+
+
+def tidy():
+    """Make beets and the music directory match; returns (albums in beets,
+    removed, the folders newly waiting)."""
+    removed = tidy_entries(open_library())
+    library = open_library()
+    pending = load_pending()
+    folders = unknown_folders(library)
+    found_ids = set()
+    new = []
+    for folder, unknown in folders.items():
+        entry = Pending(Pending.id_for(str(folder)), str(folder), len(unknown), tagged_as(unknown[0]),
+                        in_library=True)
+        found_ids.add(entry.id)
+        if entry.id not in pending:
+            new.append(entry)
+            record("put on hold", folder=entry.path, tracks=entry.tracks, tagged_as=entry.tagged_as,
+                   suggestions=0, in_library=True)
+        pending[entry.id] = entry
+    for pending_id, entry in list(pending.items()):  # sorted out by hand meanwhile
+        if entry.in_library and pending_id not in found_ids:
+            del pending[pending_id]
+    save_pending(pending)
+    if removed:
+        tell_mpd()  # beets' mpdupdate does too; once more costs nothing
+    return len(library.albums()), removed, new
+
+
+def delete_folder(entry):
+    """Delete a folder's music files no album knows; the folder with whatever
+    else it holds, when no music is left in it. Returns how many were deleted."""
+    library = open_library()
+    top, known = music_directory(library), known_files(library)
+    folder = Path(entry.path)
+    unknown = [path for path in folder.iterdir() if is_music(path) and path not in known] if folder.is_dir() else []
+    for path in unknown:
+        path.unlink()
+    if folder.is_dir() and not any(is_music(path) for path in folder.rglob("*")):
+        shutil.rmtree(folder)
+    prune(folder.parent if not folder.exists() else folder, top)
+    tell_mpd()
+    record("deleted", folder=entry.path, tracks=len(unknown))
+    return len(unknown)
+
+
+def tell_mpd():
+    """Have MPD rescan, as beets' mpdupdate does, when the beets configuration
+    uses it (beets runs it only when its own database changes)."""
+    from beets import config
+    try:
+        if "mpdupdate" not in config["plugins"].as_str_seq():
+            return
+        settings = config["mpd"]
+        host = settings["host"].as_str() if settings["host"].exists() else os.environ.get("MPD_HOST", "localhost")
+        port = settings["port"].get(int) if settings["port"].exists() else int(os.environ.get("MPD_PORT", 6600))
+        password = settings["password"].as_str() if settings["password"].exists() else ""
+        if host.startswith(("/", "~")):
+            connection = socket.socket(socket.AF_UNIX)
+            connection.connect(os.path.expanduser(host))
+        else:
+            connection = socket.create_connection((host, port), timeout=5)
+        with connection, connection.makefile("rwb") as stream:
+            stream.readline()  # OK MPD <version>
+            for command in ([f"password {password}"] if password else []) + ["update", "close"]:
+                stream.write(command.encode() + b"\n")
+                stream.flush()
+                if command != "close":
+                    while (line := stream.readline()) and not line.startswith((b"OK", b"ACK")):
+                        pass
+    except Exception as error:  # the library is tidy anyway; MPD catches up on its next scan
+        print(f"librarian: couldn't tell MPD to rescan: {error}", file=sys.stderr)
+
+
 # --- Commands -------------------------------------------------------------------
 
 
@@ -346,20 +522,26 @@ def import_new():
     return imported, new, duplicates, errors, removed
 
 
-def resolve(pending_id, release=None, as_is=False):
-    """Import a pending album with the chosen release, or as tagged; or drop it
-    from the pending list (neither given). Returns a message."""
+def resolve(pending_id, release=None, as_is=False, delete=False):
+    """Import a pending album with the chosen release, or as tagged; delete a
+    folder no album knows; or drop it from the pending list (none given).
+    Returns (whether it worked, a message)."""
     pending = load_pending()
     entry = pending.get(pending_id)
     if entry is None:
         raise KeyError(pending_id)
-    if release or as_is:
+    if delete:
+        if not entry.in_library:
+            return False, f"--delete is only for folders in the music directory that no album knows; {entry.path} isn't one."
+        count = delete_folder(entry)
+        message = f"Deleted {Path(entry.path).name} ({count} track{'' if count == 1 else 's'})"
+    elif release or as_is:
         library = open_library()
         before = album_ids(library)
         move = any(
             Path(entry.path).is_relative_to(i.path) and i.move for i in incoming_folders()
         )
-        mode = ["-m"] if move else ["-c", "-M"]
+        mode = ["-C"] if entry.in_library else ["-m"] if move else ["-c", "-M"]  # in the library: stays where it is
         choice = ["-A"] if as_is else ["-S", release]
         with tempfile.NamedTemporaryFile("r", suffix=".log") as log:
             result = beet_import("-q", "-I", "-l", log.name, *mode, *choice, entry.path,
@@ -388,7 +570,8 @@ def resolve(pending_id, release=None, as_is=False):
             return False, message
         message = f"Imported {', '.join(imported)}"
     else:
-        message = f"Skipped {entry.path}; it stays in the incoming folder."
+        message = f"Skipped {entry.path}; " + ("the next tidy asks again." if entry.in_library
+                                                else "it stays in the incoming folder.")
         record("left out", folder=entry.path)
     del pending[pending_id]
     save_pending(pending)
@@ -406,13 +589,31 @@ def main(argv=None):
     sub.add_argument("album", nargs="?", help="album title (or part of it); default: every album")
     sub.add_argument("--artist", help="only this artist's albums")
     sub.add_argument("--json", action="store_true", help="machine-readable output")
+    sub = commands.add_parser("tidy", help="make beets and the music folder match one to one")
+    sub.add_argument("--json", action="store_true", help="machine-readable output")
     sub = commands.add_parser("resolve", help="decide about a pending album")
     sub.add_argument("id")
     choice = sub.add_mutually_exclusive_group(required=True)
     choice.add_argument("--release", help="import as this release (id of a suggestion)")
     choice.add_argument("--as-is", action="store_true", help="import with the files' own tags")
+    choice.add_argument("--delete", action="store_true", help="delete a folder no album knows, found by tidy")
     choice.add_argument("--skip", action="store_true", help="leave it, forget the question")
     args = parser.parse_args(argv)
+
+    if args.command == "tidy":
+        count, removed, new = tidy()
+        if args.json:
+            print(json.dumps({"albums": count, "removed": removed, "pending": [asdict(p) for p in new]}))
+            return 0
+        if not removed and not new:
+            print(f"Tidied up {count} album(s): beets and the music folder match.")
+        for line in removed_text(removed):
+            print(line)
+        if new:
+            print(f"{len(new)} folder(s) no album knows, waiting for a decision:")
+            for entry in new:
+                print(f"  {entry.id}  {entry.path}")
+        return 0
 
     if args.command == "check":
         library = open_library()
@@ -466,11 +667,11 @@ def main(argv=None):
         return 0
 
     try:
-        ok, message = resolve(args.id, args.release, args.as_is)
+        ok, message = resolve(args.id, args.release, args.as_is, args.delete)
     except KeyError:
         print(f"librarian: no pending album {args.id!r}", file=sys.stderr)
         return 1
-    print(message)
+    print(message, file=sys.stdout if ok or not args.delete else sys.stderr)
     return 0 if ok else 1
 
 

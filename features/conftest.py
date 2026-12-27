@@ -73,6 +73,31 @@ def in_incoming_damaged(system, album, artist, track):
     system.damage(system.incoming / artist / album, track)
 
 
+@given(parsers.parse('the folder of "{album}" was deleted by hand'))
+def deleted_by_hand(system, album):
+    import shutil
+    shutil.rmtree(system.folder_of(album))
+
+
+@given(parsers.parse('"{album}" by {artist} was copied into the music folder by hand'))
+def copied_by_hand(system, album, artist):
+    from system import wait_for
+    system.add_album(artist, album, into=system.music)  # beets doesn't know it
+    system.mpd("update")  # MPD does, as it would from its own rescan
+    wait_for(lambda: system.mpd("search", "album", album), f"MPD to know {album}")
+
+
+@then(parsers.parse('the music folder holds no "{album}"'))
+def music_folder_holds_no(system, album):
+    assert not list(system.music.glob(f"*/{album}")), list(system.music.glob(f"*/{album}"))
+
+
+@then(parsers.parse('MPD doesn\'t know "{album}"'))
+def mpd_doesnt_know(system, album):
+    from system import wait_for
+    wait_for(lambda: not system.mpd("search", "album", album), f"MPD to forget {album}")
+
+
 @given(parsers.parse('track {track:d} of "{album}" is damaged'))
 def damaged(system, track, album):
     system.damage(system.folder_of(album), track)

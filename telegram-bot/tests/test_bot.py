@@ -187,7 +187,7 @@ def test_guests_may_use_the_player(tmp_path, data):
     guard(Chat(STRANGER, data=data), guest_list)
 
 
-@pytest.mark.parametrize("data", ["import", "waiting", "ask:a1b2c3d4", "imp:a1b2c3d4:skip", "check:2",
+@pytest.mark.parametrize("data", ["import", "tidy", "waiting", "ask:a1b2c3d4", "imp:a1b2c3d4:skip", "check:2",
                                   "admit:333:good", "guests:remove:333"])
 def test_guests_may_not_press_the_admins_buttons(tmp_path, data):
     guest_list = guests(tmp_path)
@@ -711,7 +711,7 @@ def test_an_admin_imports_and_sees_the_albums_waiting_in_the_library():
     text, rows = library_view(312, waiting=2)
 
     assert text == "📚 Library: 312 albums"
-    assert labels(rows) == ["💿 Albums", "📋 Playlists", "📥 Import", "⏳ Waiting (2)", "◀ Back"]
+    assert labels(rows) == ["💿 Albums", "📋 Playlists", "📥 Import", "⏳ Waiting (2)", "🧹 Tidy up", "◀ Back"]
 
 
 def test_a_guest_only_browses_the_library():
@@ -737,3 +737,66 @@ def test_the_albums_waiting_each_ask_again():
     assert rows == [[{"text": "Night Thoughts", "callback_data": "ask:a1b2c3d4"}],
                     [{"text": "◀ Back", "callback_data": "library"}]]
     assert waiting_view({})[0] == "Nothing is waiting."
+
+
+# --- Tidying up ---------------------------------------------------------------------
+
+from oldaq.music.telegram_bot import tidy_summary  # noqa: E402
+
+
+def stray():
+    return {"id": "e5f6a7b8", "path": "/home/music/Suede/Night Thoughts", "tracks": 10,
+            "tagged_as": "Suede - Night Thoughts", "suggestions": [], "in_library": True}
+
+
+def test_a_folder_no_album_knows_is_asked_about_with_import_or_delete():
+    assert question(stray()) == ("This folder isn't in the library: Night Thoughts\n"
+                                 "(10 tracks, tagged as Suede - Night Thoughts)")
+    assert question_buttons(stray()) == [[{"text": "Import as tagged", "callback_data": "imp:e5f6a7b8:asis"},
+                                          {"text": "🗑 Delete", "callback_data": "imp:e5f6a7b8:del"}]]
+
+
+def test_deleting_asks_once_more(monkeypatch):
+    monkeypatch.setattr(bot_module, "librarian", never)
+    monkeypatch.setattr(bot_module, "pending_albums", pending(stray()))
+    chat = Chat(ME, data="imp:e5f6a7b8:del")
+
+    run(import_button(chat, None))
+
+    assert chat.edits == ["Delete Night Thoughts and its 10 tracks?"]
+
+
+def test_no_leads_back_to_the_question(monkeypatch):
+    monkeypatch.setattr(bot_module, "librarian", never)
+    monkeypatch.setattr(bot_module, "pending_albums", pending(stray()))
+    chat = Chat(ME, data="imp:e5f6a7b8:back")
+
+    run(import_button(chat, None))
+
+    assert chat.edits == [question(stray())]
+
+
+def test_yes_deletes_the_folder(monkeypatch):
+    librarian, calls = answers("Deleted Night Thoughts (10 tracks)")
+    monkeypatch.setattr(bot_module, "librarian", librarian)
+    monkeypatch.setattr(bot_module, "pending_albums", pending(stray()))
+    chat = Chat(ME, data="imp:e5f6a7b8:delete")
+
+    run(import_button(chat, None))
+
+    assert calls == [("resolve", "e5f6a7b8", "--delete")]
+    assert chat.edits == ["Deleting Night Thoughts ...", "Deleted Night Thoughts (10 tracks)"]
+
+
+def test_the_tidy_report_says_what_was_removed_and_what_follows():
+    report = {"albums": 3, "removed": [{"album": "The Maccabees - Given To The Wild",
+                                        "problems": ["every file is missing"]}], "pending": [stray()]}
+
+    assert tidy_summary("a log line\n" + json.dumps(report)) == (
+        "Removed The Maccabees - Given To The Wild: every file is missing\n"
+        "1 folder(s) no album knows; questions follow.")
+
+
+def test_a_tidy_library_says_so():
+    assert tidy_summary(json.dumps({"albums": 3, "removed": [], "pending": []})) == (
+        "Beets and the music folder match.")

@@ -68,6 +68,47 @@ why, track by track. With `--json`, `check` prints
 `import --json` adds the same `removed` list, and `resolve` says so instead of
 "Imported".
 
+## Tidying up
+
+Beets' entries and the music directory should match one to one: each album in
+beets has its files, and each music file belongs to an album in beets. Folders
+deleted or copied by hand break that. `librarian tidy` puts it right:
+
+```bash
+librarian tidy           # every album, and every folder in the music directory
+librarian tidy --json
+```
+
+- **An album whose files are all gone** (its folder was deleted): removed from
+  beets. There's nothing to delete.
+- **A second entry for the same files** (every file is also an older album's):
+  the newer entry is removed; the files stay, with the older one.
+- **An album with some files gone:** removed and its remaining files deleted,
+  as `check` does, except files another album still uses.
+- **A folder with music files no album knows** (copied in by hand, or left
+  over): it waits for a decision, like an album the import can't place.
+  `librarian pending` lists it, and `librarian resolve` decides:
+
+  ```bash
+  librarian resolve <id> --as-is    # add it to beets as its files are tagged, where it is
+  librarian resolve <id> --delete   # delete its music files; the folder too, if no music is left in it
+  librarian resolve <id> --skip     # leave it; the next tidy asks again
+  ```
+
+  `--delete` is only for such folders, never for incoming ones. The Telegram
+  bot asks about each folder.
+
+Music files are recognized by their extension (`.flac`, `.mp3`, `.m4a`,
+`.ogg`, `.opus`, `.wav`, ...). Tidying only compares paths and decodes
+nothing, so it's quick; `check` is the one that plays every track. Afterwards
+MPD is told to rescan (through beets' mpdupdate, as on import).
+
+`librarian tidy` reports what it removed and why, and the folders waiting.
+With `--json` it prints `{"albums": <number>, "removed": [{"album": ...,
+"problems": [...]}], "pending": [...]}`: each problem is `every file is
+missing`, `a second entry for the same files`, or `<file>: the file is
+missing`.
+
 ## What it records
 
 The librarian publishes what happens to the library (see
@@ -76,10 +117,11 @@ The librarian publishes what happens to the library (see
 | Event            | Details                                                    |
 |------------------|------------------------------------------------------------|
 | `imported`       | the album (artist, title, MusicBrainz album id, its folder in the library), the incoming folder it came from, and how: `matched` (beets was confident), `as tagged`, or `chosen release` (with the release id) |
-| `put on hold`    | an album beets couldn't place: the incoming folder, how many tracks, what the tags say, how many suggestions |
-| `left out`       | a held album someone skipped: the incoming folder          |
+| `put on hold`    | an album beets couldn't place: the incoming folder, how many tracks, what the tags say, how many suggestions; or a folder in the music directory no album knows (`in_library: true`, no suggestions) |
+| `deleted`        | a folder no album knew, deleted on request: the folder, how many music files |
+| `left out`       | a held album someone skipped: its folder                   |
 | `already there`  | an incoming album already in the library: the incoming folder |
-| `removed`        | the album, each problem, and `after import` or `on request` |
+| `removed`        | the album, each problem, and `after import`, `on request` or `tidying up` |
 | `checked`        | an album someone asked to check: `sound`, or the problems (a `removed` follows) |
 | `import failed`  | an incoming folder beets couldn't import, and its error    |
 

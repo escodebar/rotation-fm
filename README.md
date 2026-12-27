@@ -83,7 +83,7 @@ command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 | [listening-tracker](listening-tracker/README.md) | follows MPD, publishes what was played      |
 | [events](events/README.md)                 | publishing to NATS and reading the stream back   |
 | [curator](curator/README.md)               | makes the playlists, and defines them            |
-| [librarian](librarian/README.md)           | imports new music and keeps the library sound    |
+| [librarian](librarian/README.md)           | imports new music, keeps the library sound and tidy |
 | [dj](dj/README.md)                         | plays the playlists album by album, from the terminal |
 | [telegram-bot](telegram-bot/README.md)     | the same from your phone, for you and your guests |
 | [home-manager](home-manager/README.md)     | runs it all on NixOS, including how to set up NATS |
@@ -129,6 +129,7 @@ dj play top-10             # regenerate a playlist and play it
 dj skip                    # next album
 dj queue "Some Album"      # play an album after the current one
 librarian import           # "look, I brought you this": import new music
+librarian tidy             # after deleting or copying folders by hand: beets and the folder match again
 ```
 
 See [dj](dj/README.md) and the [librarian](librarian/README.md); `curator` regenerates playlists

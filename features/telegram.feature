@@ -77,6 +77,35 @@ Feature: Controlling the music from Telegram
     And I press "Import as tagged" on the same question
     Then the question turns into "Already decided."
 
+  Scenario: Tidying up forgets an album whose folder was deleted
+    Given the folder of "Summer 08" was deleted by hand
+    When I open the library
+    And I press "🧹 Tidy up"
+    Then the player says "Removed Metronomy - Summer 08: every file is missing\n\n📚 Library: 2 albums"
+    And the librarian recorded "removed", done by me through Telegram
+
+  Scenario: A folder copied in by hand joins the library
+    Given "Night Thoughts" by Suede was copied into the music folder by hand
+    When I open the library
+    And I press "🧹 Tidy up"
+    Then the bot asks "This folder isn't in the library: Night Thoughts"
+    When I press "Import as tagged"
+    Then the question turns into "Imported Suede - Night Thoughts"
+    When I play "Night Thoughts" by Suede from the library
+    Then "Night Thoughts" is playing
+
+  Scenario: A folder copied in by hand is deleted, after asking once more
+    Given "Night Thoughts" by Suede was copied into the music folder by hand
+    When I open the library
+    And I press "🧹 Tidy up"
+    Then the bot asks "This folder isn't in the library: Night Thoughts"
+    When I press "🗑 Delete"
+    Then the question turns into "Delete Night Thoughts and its 3 tracks?"
+    When I press "🗑 Yes, delete"
+    Then the question turns into "Deleted Night Thoughts (3 tracks)"
+    And the music folder holds no "Night Thoughts"
+    And MPD doesn't know "Night Thoughts"
+
   @monthly
   Scenario: Anything else gets the menu
     When I send "/hello" to the bot

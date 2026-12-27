@@ -92,10 +92,10 @@ message:
 📚 Library: 312 albums
 [ 💿 Albums ]  [ 📋 Playlists ]
 [ 📥 Import ]  [ ⏳ Waiting (2) ]
-[ ◀ Back ]
+[ 🧹 Tidy up ]  [ ◀ Back ]
 ```
 
-Guests see only 💿 Albums and 📋 Playlists. Tapping through edits that same
+Guests see only 💿 Albums and 📋 Playlists (and ◀ Back). Tapping through edits that same
 message instead of sending new ones, so the chat stays clean; the cover stays
 while you browse. "◀ Back" leads back up, to the player in the end.
 
@@ -126,6 +126,9 @@ while you browse. "◀ Back" leads back up, to the player in the end.
 - **📥 Import** (admins): `librarian import`. The library then says what came
   in; albums beets can't place are asked about (see
   [below](#albums-it-cant-place)).
+- **🧹 Tidy up** (admins): `librarian tidy`, to make beets and the music
+  folder match again. The library then says what it removed; folders no
+  album knows are asked about (see [below](#folders-no-album-knows)).
 - **⏳ Waiting** (admins): the albums on hold, waiting for a decision, with
   how many. Tapping one asks about it again, for a question scrolled out of
   sight.
@@ -154,6 +157,7 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 | `removed guest`, `forgot refusal` | from `/guests`                              |
 | `not allowed`      | a guest tried something only admins may do                 |
 | `imported`         | 📥 Import, and the librarian's report                      |
+| `tidied`           | 🧹 Tidy up, and the librarian's report                     |
 | `answered`         | an import question: the album and the decision             |
 | `checked`          | an album, and what the librarian found                     |
 
@@ -174,6 +178,29 @@ release.
 The librarian checks every album it imports; the import report, or the
 answered question, says which ones it removed because a track doesn't play to
 the end or is missing.
+
+## Folders no album knows
+
+When 🧹 Tidy up finds a folder in the music directory that no album in beets
+knows, it asks whoever tapped it:
+
+```
+This folder isn't in the library: Night Thoughts
+(10 tracks, tagged as Suede - Night Thoughts)
+[ Import as tagged ]  [ 🗑 Delete ]
+```
+
+"Import as tagged" is `librarian resolve --as-is`: the folder stays where it
+is and joins the library. "🗑 Delete" asks once more, since the files are
+gone for good:
+
+```
+Delete Night Thoughts and its 10 tracks?
+[ 🗑 Yes, delete ]  [ ◀ No ]
+```
+
+"Yes, delete" is `librarian resolve --delete`; "No" goes back to the
+question. A question not answered stays in ⏳ Waiting.
 
 ## Setup
 

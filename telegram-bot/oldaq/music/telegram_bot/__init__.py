@@ -143,6 +143,9 @@ def folder_of(entry):
 
 
 def question(entry):
+    if entry.get("in_library"):  # found tidying up
+        return (f"This folder isn't in the library: {folder_of(entry)}\n"
+                f"({entry['tracks']} tracks, tagged as {entry['tagged_as']})")
     text = f"I can't place this one: {folder_of(entry)}\n({entry['tracks']} tracks, tagged as {entry['tagged_as']})"
     if entry["suggestions"]:
         return text + "\nWhich release is it?"
@@ -150,6 +153,9 @@ def question(entry):
 
 
 def question_buttons(entry, page=0):
+    if entry.get("in_library"):
+        return [[{"text": "Import as tagged", "callback_data": f"imp:{entry['id']}:asis"},
+                 {"text": "🗑 Delete", "callback_data": f"imp:{entry['id']}:del"}]]
     suggestions = entry["suggestions"]
     start = page * PAGE
     buttons = [
@@ -178,6 +184,8 @@ def decision(entry, action, argument=None):
                 ["resolve", entry["id"], "--release", suggestion["id"]])
     if action == "asis":
         return f"Importing {folder_of(entry)} as tagged ...", ["resolve", entry["id"], "--as-is"]
+    if action == "delete":
+        return f"Deleting {folder_of(entry)} ...", ["resolve", entry["id"], "--delete"]
     return None, ["resolve", entry["id"], "--skip"]
 
 
@@ -196,6 +204,17 @@ def import_summary(output):
         lines.append(f"Removed {entry['album']}: " + "; ".join(entry["problems"]))
     lines += [f"Problem: {error}" for error in report["errors"]]
     return "\n".join(lines)
+
+
+def tidy_summary(output):
+    try:
+        report = json.loads(output.splitlines()[-1])
+    except (ValueError, IndexError):
+        return output  # an error message
+    lines = [f"Removed {entry['album']}: " + "; ".join(entry["problems"]) for entry in report["removed"]]
+    if report["pending"]:
+        lines.append(f"{len(report['pending'])} folder(s) no album knows; questions follow.")
+    return "\n".join(lines) or "Beets and the music folder match."
 
 
 class Asker:
@@ -302,7 +321,9 @@ def library_view(albums, waiting=None, note=None):
     if waiting is not None:
         rows.append([{"text": "📥 Import", "callback_data": "import"},
                      {"text": f"⏳ Waiting ({waiting})", "callback_data": "waiting"}])
-    rows.append([BACK_TO_PLAYER])
+        rows.append([{"text": "🧹 Tidy up", "callback_data": "tidy"}, BACK_TO_PLAYER])
+    else:
+        rows.append([BACK_TO_PLAYER])
     return "\n".join(([note, ""] if note else []) + [text]), rows
 
 
@@ -566,6 +587,11 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await edit(context.bot, chat_id, message_id, "Let's see what you brought ...", [])
         summary = await import_music(context, user)
         await browse(await library(context, admin, note=summary))
+    elif action == "tidy":
+        players.browsing(chat_id, message_id)
+        await edit(context.bot, chat_id, message_id, "Tidying up ...", [])
+        summary = await tidy_up(context, user)
+        await browse(await library(context, admin, note=summary))
     elif action == "waiting":
         record(context, user, "browsed", what="waiting")
         await browse(waiting_view(await pending_albums()))
@@ -817,7 +843,7 @@ def admin_only(update):
     """Whether the message or button is one only admins may use."""
     if update.callback_query:
         data = update.callback_query.data or ""
-        return data in ("import", "waiting") or data.startswith(("imp:", "ask:", "check:", "admit:", "guests:"))
+        return data in ("import", "tidy", "waiting") or data.startswith(("imp:", "ask:", "check:", "admit:", "guests:"))
     text = (update.message.text or "") if update.message else ""
     if not text.startswith("/") or len(text) < 2:
         return False
@@ -876,6 +902,20 @@ async def import_music(context, user):
         asker.importing -= 1
 
 
+async def tidy_up(context, user):
+    """librarian tidy, for whoever asked; then the folders no album knows are
+    asked about, to them. What the library says about it."""
+    asker = context.bot_data["asker"]
+    asker.importing += 1  # its questions are for whoever asked, too
+    try:
+        report = await librarian("tidy", "--json", user=user)
+        record(context, user, "tidied", report=report)
+        await asker.check(context.bot, only=user.id)
+        return tidy_summary(report)
+    finally:
+        asker.importing -= 1
+
+
 async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, ADMIN_HELP if update.effective_user.id in context.bot_data["admins"] else HELP)
 
@@ -890,6 +930,15 @@ async def import_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if action == "p":
         await query.edit_message_reply_markup(keyboard(question_buttons(entry, int(rest[0]))))
+        return
+    if action == "del":  # the files are gone for good: ask once more
+        await query.edit_message_text(f"Delete {folder_of(entry)} and its {entry['tracks']} tracks?",
+                                      reply_markup=keyboard([[
+                                          {"text": "🗑 Yes, delete", "callback_data": f"imp:{pending_id}:delete"},
+                                          {"text": "◀ No", "callback_data": f"imp:{pending_id}:back"}]]))
+        return
+    if action == "back":
+        await query.edit_message_text(question(entry), reply_markup=keyboard(question_buttons(entry)))
         return
     meanwhile, arguments = decision(entry, action, *rest)
     if meanwhile:

@@ -51,16 +51,6 @@ buy it on vinyl.
 
 ## How it works
 
-```
- dj, telegram-bot ──── play ────▶ MPD ◀──── follows ──── listening-tracker
- or any MPD client                 ▲  ▲                         │
-                                   │  └─ playlists ─┐           │ what was played
- librarian ── imports ──▶ library ─┘                │           ▼
-                (music + beets) ──── albums ──▶ curator ◀──── NATS (one stream of events)
-                                                                ▲
-                          dj, the bot, the librarian and the curator publish what they did
-```
-
 - **MPD** plays the music; any client can control it.
 - The **listening tracker** follows MPD and publishes what was played, track
   by track.
@@ -68,14 +58,15 @@ buy it on vinyl.
   **NATS**, which keeps them all in one stream.
 - The **curator** reads the albums from the library and what was played from
   the stream, and writes the playlists where MPD finds them.
-- The **librarian** brings new music into the library.
+- The **librarian** brings new music into the library and keeps it sound.
 
 Any MPD client can play the music (`mpc`, ncmpcpp, a phone app): what's played
 is recorded at MPD, not in the client, and the playlists show up in every
 client as MPD playlists. [dj](dj/README.md) plays them album by album from the
 command line, the [Telegram bot](telegram-bot/README.md) from your phone.
+[Architecture](docs/architecture.md) shows who accesses what.
 
-### Components
+## Components
 
 | Folder                                     | What it is                                       |
 |--------------------------------------------|--------------------------------------------------|
@@ -89,52 +80,15 @@ command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 | [home-manager](home-manager/README.md)     | runs it all on NixOS, including how to set up NATS |
 | [features](features/README.md)             | how the whole system behaves, as scenarios       |
 
-### Configuration
+## Documentation
 
-| Environment variable  | Default                                    |
-|-----------------------|--------------------------------------------|
-| `MPD_HOST`            | `localhost` (`password@host` also works)   |
-| `MPD_PORT`            | `6600`                                     |
-| `PLAYLISTS_DIR`       | `~/.local/share/mpd/playlists`             |
-| `ROTATION_FM_MQTT`    | `mqtt://localhost:1883`: where events are published |
-| `ROTATION_FM_NATS`    | `nats://localhost:4222`: where they're read back (a user and password: see [events](events/README.md#configuration)) |
-| `BEETSDIR`            | `~/.config/beets`                          |
-| `LIBRARIAN_INCOMING`  | none: folders new music is copied into     |
+| Document                                   | For                                              |
+|--------------------------------------------|--------------------------------------------------|
+| [Setup](docs/setup.md)                     | getting it running on NixOS, step by step, and day to day |
+| [Architecture](docs/architecture.md)       | who accesses what, one action end to end, the rules the parts keep |
+| [Development](docs/development.md)         | the dev shell, running it locally, tests, how changes are made |
 
-Each component's README lists its own.
-
-### Installing it
-
-On NixOS with home-manager, use the [home-manager module](home-manager/README.md):
-it runs everything as services that start at boot. Each component is also a
-Nix package (`nix build .#dj`, ...).
-
-### Running it
-
-In the dev shell (`nix develop` or `direnv allow`), with MPD running and
-beets configured (see [librarian](librarian/README.md)), start NATS with
-JetStream and MQTT, from a configuration file such as `nats.conf`:
-
-```
-server_name: rotation-fm
-jetstream { store_dir: "/home/me/.local/share/rotation-fm/nats" }  # absolute: NATS doesn't expand ~
-mqtt { listen: "localhost:1883" }
-```
-
-```bash
-nats-server -c nats.conf   # keep running
-rotation-fm-events setup   # once: the stream that keeps the events
-listening-tracker          # keep running
-dj play top-10             # regenerate a playlist and play it
-dj skip                    # next album
-dj queue "Some Album"      # play an album after the current one
-librarian import           # "look, I brought you this": import new music
-librarian tidy             # after deleting or copying folders by hand: beets and the folder match again
-```
-
-See [dj](dj/README.md) and the [librarian](librarian/README.md); `curator` regenerates playlists
-without playing them. To do the same from your phone, run the
-[Telegram bot](telegram-bot/README.md).
+Each component's README is its specification.
 
 ## License
 

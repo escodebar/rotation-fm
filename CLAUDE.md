@@ -27,6 +27,10 @@ options and flake outputs, service names). The Python namespace stays
 
 ## Architecture
 
+`docs/` holds the overall documentation: `setup.md`, `architecture.md`
+(who accesses what; update its diagrams when the parts change) and
+`development.md`.
+
 The architecture is provided by folder structure. Each folder is self-documenting.
 
 Decisions so far:

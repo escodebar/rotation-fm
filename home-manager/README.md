@@ -100,7 +100,7 @@ Rotation FM knows:
      nats-password: "the password"
    ```
 
-3. In your NixOS configuration (here for the `music` user of
+3. In your NixOS configuration (here for the `rotation-fm` user of
    [the next section](#run-it-on-a-box-nobody-logs-into)):
 
    ```nix
@@ -118,9 +118,9 @@ Rotation FM knows:
        };
      };
 
-     sops.secrets."rotation-fm/nats-password".owner = "music";
+     sops.secrets."rotation-fm/nats-password".owner = "rotation-fm";
 
-     home-manager.users.music.services.rotation-fm.events = {
+     home-manager.users.rotation-fm.services.rotation-fm.events = {
        user = "rotation-fm";
        passwordFile = config.sops.secrets."rotation-fm/nats-password".path;
      };
@@ -146,7 +146,7 @@ listening history ran as a service? Import them once, so the playlists keep
 what was played (see [events](../events/README.md#moving-from-the-databases)):
 
 ```bash
-sudo -iu music rotation-fm-events import listening-tracker .local/share/rotation-fm/listening-history.db
+sudo -iu rotation-fm rotation-fm-events import listening-tracker .local/share/rotation-fm/listening-history.db
 ```
 
 and likewise `dj`, `telegram-bot`, `librarian` and `curator`, each from
@@ -171,7 +171,7 @@ configuration:
 
 ```nix
 {config, inputs, ...}: {
-  users.users.music = {
+  users.users.rotation-fm = {
     isNormalUser = true;      # a home for MPD's database and beets
     linger = true;            # start its services at boot, without a login
     extraGroups = [ "audio" ]; # use the sound card without a session
@@ -180,13 +180,13 @@ configuration:
 
   # Decrypted by NixOS at boot, before any user service starts.
   # (NATS and its password: see the section above.)
-  sops.secrets."rotation-fm/telegram-token".owner = "music";
-  sops.secrets."rotation-fm/telegram-users".owner = "music";
+  sops.secrets."rotation-fm/telegram-token".owner = "rotation-fm";
+  sops.secrets."rotation-fm/telegram-users".owner = "rotation-fm";
 
-  home-manager.users.music = {
+  home-manager.users.rotation-fm = {
     imports = [ inputs.rotation-fm.homeManagerModules.default ];
     home.stateVersion = "25.11";
-    # services.mpd and programs.beets as above, with /home/music/Music
+    # services.mpd and programs.beets as above, with /home/rotation-fm/Music
     services.rotation-fm = {
       enable = true;
       incoming = [{ path = "/srv/incoming"; }];
@@ -204,34 +204,34 @@ configuration:
 ```
 
 Here the secret is decrypted by sops-nix's NixOS module, not its home-manager
-module: the latter would need a decryption key in the `music` user's home.
+module: the latter would need a decryption key in the `rotation-fm` user's home.
 
-The incoming folder belongs to you, so the `music` user can read it but not
+The incoming folder belongs to you, so the `rotation-fm` user can read it but not
 delete from it: keep it in copy mode (the default) and clean it up yourself
-after an import. Use `move = true` only for a folder the `music` user owns.
+after an import. Use `move = true` only for a folder the `rotation-fm` user owns.
 
 Talk to it through the Telegram bot, or from your account:
 
 ```bash
-sudo -iu music dj play top-10
+sudo -iu rotation-fm dj play top-10
 ```
 
 Check on the services: NATS runs as a system service, the rest as the
-`music` user's (reaching another user's services takes `sudo`):
+`rotation-fm` user's (reaching another user's services takes `sudo`):
 
 ```bash
 systemctl status nats
 ```
 
 ```bash
-sudo systemctl --user -M music@ status mpd 'rotation-fm-*'
+sudo systemctl --user -M rotation-fm@ status mpd 'rotation-fm-*'
 ```
 
 `rotation-fm-events` shows `active (exited)` once it has made the stream; the
 others run.
 
 ```bash
-sudo journalctl _UID=$(id -u music) _SYSTEMD_USER_UNIT=rotation-fm-tracker.service
+sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-tracker.service
 ```
 
 ## Options

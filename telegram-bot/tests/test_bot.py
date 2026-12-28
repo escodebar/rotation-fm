@@ -427,8 +427,9 @@ def test_artists_come_ten_at_a_time():
     _, first = artists_view(library(23), 0)
     _, last = artists_view(library(23), 2)
 
-    assert labels(first) == [f"Artist {a:02}" for a in range(10)] + ["Next ▶", "◀ Back"]
-    assert labels(last) == ["Artist 20", "Artist 21", "Artist 22", "◀ Previous", "◀ Back"]
+    orders = ["🔥 Most played", "🧊 Least played", "⏭ Most skipped"]
+    assert labels(first) == orders + [f"Artist {a:02}" for a in range(10)] + ["Next ▶", "◀ Back"]
+    assert labels(last) == orders + ["Artist 20", "Artist 21", "Artist 22", "◀ Previous", "◀ Back"]
 
 
 def test_back_from_an_artist_returns_to_their_page():
@@ -496,6 +497,81 @@ def test_guests_are_not_offered_to_check_an_album():
     albums = [{"artist": "Metronomy", "album": "Love Letters"}]
 
     assert callback_data(album_view(albums, 0, admin=False)[1]) == ["now:0", "next:0", "artist:0"]
+
+
+# --- The albums in order of plays and skips ---------------------------------------
+
+from oldaq.music.telegram_bot import numbers_text, order_view  # noqa: E402
+
+NOW = datetime.datetime(2026, 12, 28, 12, 0, tzinfo=datetime.timezone.utc)
+
+
+def numbers(artist, album, plays=0, skips=0, days_ago=None):
+    last = (NOW - datetime.timedelta(days=days_ago)).isoformat() if days_ago is not None else None
+    return {"artist": artist, "album": album, "musicbrainz_albumid": None, "plays": plays, "skips": skips,
+            "first_played": last, "last_played": last, "last_skipped": None}
+
+
+ALBUMS = [{"artist": "Metronomy", "album": "Love Letters"}, {"artist": "Metronomy", "album": "Summer 08"},
+          {"artist": "Suede", "album": "Night Thoughts"}]
+
+
+def test_an_order_lists_the_albums_with_their_numbers():
+    listed = [numbers("Metronomy", "Love Letters", 12, 1, 3), numbers("Suede", "Night Thoughts", 9, 0, 5)]
+
+    title, rows = order_view(ALBUMS, listed, "plays", 0)
+
+    assert title == "🔥 Most played"
+    assert rows == [[{"text": "Metronomy - Love Letters · 12▶ 1⏭", "callback_data": "album:0:plays:0"}],
+                    [{"text": "Suede - Night Thoughts · 9▶", "callback_data": "album:2:plays:0"}],
+                    [{"text": "◀ Back", "callback_data": "artists:0"}]]
+
+
+def test_an_order_comes_ten_at_a_time():
+    albums = library(23)
+    listed = [numbers(a["artist"], a["album"], 23 - n) for n, a in enumerate(albums)]
+
+    _, rows = order_view(albums, listed, "least", 1)
+
+    assert labels(rows)[0] == "Artist 10 - Album 0 · 13▶"
+    assert callback_data(rows)[-3:] == ["order:least:0", "order:least:2", "artists:0"]
+
+
+def test_albums_skipped_but_never_played_show_only_their_skips():
+    _, rows = order_view(ALBUMS, [numbers("Metronomy", "Summer 08", 0, 2)], "skips", 0)
+
+    assert labels(rows)[0] == "Metronomy - Summer 08 · 2⏭"
+
+
+def test_an_empty_order_says_so():
+    assert order_view(ALBUMS, [], "plays", 0)[0] == "🔥 Most played: nothing played yet."
+    assert order_view(ALBUMS, [], "skips", 0)[0] == "⏭ Most skipped: nothing skipped yet."
+
+
+def test_an_album_from_an_order_says_its_numbers_and_leads_back_there():
+    text, rows = album_view(ALBUMS, 0, numbers=numbers("Metronomy", "Love Letters", 12, 1, 3), came_from="plays:0",
+                            now=NOW)
+
+    assert text == "Metronomy - Love Letters\nPlayed 12 times, skipped once; last played 3 days ago."
+    assert rows[-1][-1] == {"text": "◀ Back", "callback_data": "order:plays:0"}
+
+
+@pytest.mark.parametrize("plays, skips, days_ago, said", [
+    (0, 0, None, "Not played yet."),
+    (1, 0, 0, "Played once; last played today."),
+    (2, 0, 1, "Played twice; last played yesterday."),
+    (3, 2, 10, "Played 3 times, skipped twice; last played 10 days ago."),
+    (0, 3, None, "Skipped 3 times; not played yet."),
+])
+def test_an_albums_numbers_in_words(plays, skips, days_ago, said):
+    assert numbers_text(numbers("A", "B", plays, skips, days_ago) if plays or skips else None, NOW) == said
+
+
+def test_a_play_almost_ten_days_ago_is_ten_days_ago():
+    played = numbers("A", "B", 1, 0)
+    played["last_played"] = (NOW - datetime.timedelta(days=10) + datetime.timedelta(hours=3)).isoformat()
+
+    assert numbers_text(played, NOW) == "Played once; last played 10 days ago."
 
 
 def test_an_album_card_offers_to_check_it():

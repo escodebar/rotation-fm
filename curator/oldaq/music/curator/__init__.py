@@ -181,6 +181,68 @@ PLAYLISTS = {
 }
 
 
+# --- Statistics ---------------------------------------------------------------
+
+ORDERS = ("plays", "least", "skips")
+
+
+def stats(albums, by="plays"):
+    """The albums in one of the orders of `curator stats` (see the README)."""
+    if by == "plays":
+        chosen = [a for a in albums if a.plays]
+        return sorted(chosen, key=lambda a: (len(a.plays), max(a.plays)), reverse=True)
+    if by == "least":
+        chosen = [a for a in albums if a.plays]
+        return sorted(chosen, key=lambda a: (len(a.plays), max(a.plays)))
+    chosen = [a for a in albums if a.skips]
+    return sorted(chosen, key=lambda a: (len(a.skips), max(a.skips)), reverse=True)
+
+
+def numbers(album):
+    """An album's numbers, for `curator stats --json`."""
+    def when(times, pick):
+        return pick(times).isoformat() if times else None
+    return {"artist": album.artist, "album": album.album, "musicbrainz_albumid": album.musicbrainz_albumid or None,
+            "plays": len(album.plays), "skips": len(album.skips),
+            "first_played": when(album.plays, min), "last_played": when(album.plays, max),
+            "last_skipped": when(album.skips, max)}
+
+
+def numbers_line(album):
+    plays = f"{len(album.plays):>2}▶" if album.plays else "   "
+    skips = f"{len(album.skips):>2}⏭" if album.skips else "   "
+    last = f"last played {max(album.plays):%Y-%m-%d}" if album.plays else "never played"
+    return f"{plays} {skips}  {album.name}  {last}"
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def counted():
+    """Every album, with its plays and skips counted."""
+    albums, lookup = read_library()
+    try:
+        events = read_events()
+    except Exception as error:
+        sys.exit(f"curator: can't read what was played: {error}")
+    count_plays_and_skips(albums, lookup, events)
+    return albums
+
+
+def stats_main(argv):
+    parser = argparse.ArgumentParser(prog="curator stats", description="List the albums with their plays and skips.")
+    parser.add_argument("--by", choices=ORDERS, default="plays",
+                        help="most played first (plays), least played first (least), most skipped first (skips)")
+    parser.add_argument("--limit", type=int, help="only the first this many albums")
+    parser.add_argument("--json", action="store_true", help="one JSON object per album and line")
+    args = parser.parse_args(argv)
+    selected = stats(list(counted().values()), args.by)[:args.limit]
+    for album in selected:
+        print(json.dumps(numbers(album)) if args.json else numbers_line(album))
+    return 0
+
+
 def find(name):
     """Look up a playlist name, ignoring case, spaces and hyphens."""
     simple = lambda s: re.sub(r"[^a-z0-9]+", "", s.lower())
@@ -207,6 +269,9 @@ def write_m3u(directory, name, albums):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["stats"]:
+        return stats_main(argv[1:])
     parser = argparse.ArgumentParser(
         prog="curator",
         description="Write the playlists as m3u files to $PLAYLISTS_DIR.",
@@ -219,6 +284,7 @@ def main(argv=None):
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="list the albums")
     parser.add_argument("--list", action="store_true", help="only print the playlists' names")
+    parser.epilog = "curator stats --help: the albums with their plays and skips"
     args = parser.parse_args(argv)
     if args.list:
         print("\n".join(PLAYLISTS))
@@ -234,17 +300,10 @@ def main(argv=None):
     directory = Path(
         os.environ.get("PLAYLISTS_DIR") or Path.home() / ".local/share/mpd/playlists"
     ).expanduser()
-    albums, lookup = read_library()
-    try:
-        events = read_events()
-    except Exception as error:
-        sys.exit(f"curator: can't read what was played: {error}")
-    count_plays_and_skips(albums, lookup, events)
-
-    now = datetime.now(timezone.utc)
+    albums = counted()
     events = Events("curator")
     for name in names:
-        selected = PLAYLISTS[name](list(albums.values()), now)
+        selected = PLAYLISTS[name](list(albums.values()), now())
         if args.shuffle:
             random.shuffle(selected)
         path = write_m3u(directory, name, selected)

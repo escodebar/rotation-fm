@@ -99,15 +99,42 @@ Guests see only 💿 Albums and 📋 Playlists (and ◀ Back). Tapping through e
 message instead of sending new ones, so the chat stays clean; the cover stays
 while you browse. "◀ Back" leads back up, to the player in the end.
 
-- **💿 Albums:** the artists, ten per page with "◀ Previous" and "Next ▶".
-  Tapping an artist shows their albums; tapping an album shows what to do
-  with it:
+- **💿 Albums:** the artists, ten per page with "◀ Previous" and "Next ▶",
+  and three other orders on top:
+
+  ```
+  Artists
+  [ 🔥 Most played ]  [ 🧊 Least played ]  [ ⏭ Most skipped ]
+  [ Metronomy ]
+  [ Suede ]
+  ...
+  ```
+
+  The orders are [`curator stats`](../curator/README.md#statistics)': the
+  albums played at least once, most or fewest plays first, or every album
+  skipped at least once, most skips first. Ten per page, each with its
+  numbers:
+
+  ```
+  🔥 Most played
+  [ Metronomy - Love Letters · 12▶ 1⏭ ]
+  [ Suede - Night Thoughts · 9▶ ]
+  [ Next ▶ ]  [ ◀ Back ]
+  ```
+
+  Tapping an artist shows their albums; tapping an album, from either list,
+  shows what to do with it, and its numbers:
 
   ```
   Metronomy - Love Letters
+  Played 12 times, skipped once; last played 3 days ago.
   [ ▶ Play now ]  [ ⏭ Play next ]
   [ 🩺 Check ]  [ ◀ Back ]
   ```
+
+  Counts read "once", "twice", then "3 times"; days "today", "yesterday",
+  then "3 days ago". An album never played or skipped says "Not played yet." "◀ Back" leads to
+  the list you came from.
 
   "Play now" is `dj queue --now`, "Play next" is `dj queue`; both show the
   player. "🩺 Check" (admins only; guests don't see it) is `librarian check`:
@@ -149,7 +176,7 @@ says who (their Telegram id and name) and their role: `admin`, `guest`, or
 |--------------------|------------------------------------------------------------|
 | `pressed`          | a button that runs dj (skip, play, shuffle, play now, play next, volume), and what was asked |
 | `opened player`    | `/player` or `/start`                                      |
-| `browsed`          | the library, the albums, an artist, an album's card, the playlists, a playlist's card, the albums waiting |
+| `browsed`          | the library, the albums (and in which order), an artist, an album's card, the playlists, a playlist's card, the albums waiting |
 | `highlighted`      | the track playing, and its album                           |
 | `asked to join`    | someone the bot doesn't know wrote to it                   |
 | `let in`           | the guest, `tonight` or `for good`                         |

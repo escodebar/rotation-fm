@@ -29,7 +29,7 @@
           dj = pkgs.callPackage ./dj/package.nix {
             inherit curator events;
           };
-          telegram-bot = pkgs.callPackage ./telegram-bot/package.nix {inherit dj librarian events;};
+          telegram-bot = pkgs.callPackage ./telegram-bot/package.nix {inherit dj librarian curator events;};
         };
         # nix flake check: every package builds and its tests pass, and the
         # whole system behaves as its features describe.

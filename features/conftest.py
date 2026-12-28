@@ -306,6 +306,18 @@ def mpd_volume(system, volume):
     assert int(system.mpd("status")["volume"]) == volume
 
 
+@then(parsers.re(r'the player lists (?P<albums>.+)$'))
+def player_lists(system, albums):
+    """The albums the player offers, in order (not the buttons to page or go back)."""
+    from system import wait_for
+    message = system.telegram.messages[system.player]
+
+    def listed():
+        return [b["text"] for row in message["buttons"] for b in row
+                if not b["text"].startswith(("◀", "Next ▶", "🔥", "🧊", "⏭ Most"))]
+    wait_for(lambda: listed() == titles(albums), f"the player to list {titles(albums)}; it lists {listed()}")
+
+
 @then(parsers.parse('the player says "{text}"'))
 def player_says(system, text):
     from system import wait_for

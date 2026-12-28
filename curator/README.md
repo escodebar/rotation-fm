@@ -77,6 +77,36 @@ instead of writing playlists that count nothing.
 Point `PLAYLISTS_DIR` at MPD's `playlist_directory` and the playlists show up
 in every MPD client.
 
+## Statistics
+
+`curator stats` lists the albums with their numbers, from the same plays and
+skips as the playlists. It writes no playlist.
+
+```bash
+curator stats                # most played first
+curator stats --by least     # least played first
+curator stats --by skips     # most skipped first
+curator stats --limit 10     # only the first ten
+curator stats --json         # one JSON object per album and line
+```
+
+| Order            | Albums                      | Order, and ties                                   |
+|------------------|-----------------------------|---------------------------------------------------|
+| `plays` (default)| played at least once        | most plays first; ties: most recently played first |
+| `least`          | played at least once        | fewest plays first; ties: longest since played first |
+| `skips`          | skipped at least once, also ones played a lot | most skips first; ties: most recently skipped first |
+
+Albums never played are in Unplayed (or Discarded), not in `least`.
+
+```
+12▶  1⏭  Metronomy - Love Letters        last played 2026-12-03
+ 9▶      Suede - Night Thoughts          last played 2026-11-28
+```
+
+With `--json`, each line is `{"artist": ..., "album": ..., "musicbrainz_albumid":
+..., "plays": 12, "skips": 1, "first_played": ..., "last_played": ...,
+"last_skipped": ...}`, times in UTC (ISO 8601), `null` when there's none.
+
 ## What it records
 
 The curator publishes (see [events](../events/README.md)) one
@@ -84,7 +114,7 @@ The curator publishes (see [events](../events/README.md)) one
 and its albums in order, each with its rank, artist, title and MusicBrainz
 album id. Over time, that's every album's chart history: when it entered the
 Top 10, how long it stayed a Flavor of the Month, when it became a Keeper.
-`--list` records nothing. dj passes on who asked for the playlist
+`--list` and `stats` record nothing. dj passes on who asked for the playlist
 (`CURATOR_WHO`, `CURATOR_WHO_NAME`, `CURATOR_VIA`, from its own).
 
 ## Configuration

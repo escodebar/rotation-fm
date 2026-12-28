@@ -3,6 +3,7 @@
   python3Packages,
   dj,
   librarian,
+  curator,
   events,
   nats-server,
 }:
@@ -19,8 +20,9 @@ python3Packages.buildPythonApplication {
   build-system = [python3Packages.hatchling];
   dependencies = [python3Packages.python-telegram-bot events];
 
-  # The music goes through dj, the library through the librarian.
-  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian])];
+  # The music goes through dj, the library through the librarian; the
+  # numbers come from the curator.
+  makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian curator])];
 
   pythonImportsCheck = ["oldaq.music.telegram_bot"];
   nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];

@@ -46,6 +46,26 @@ Feature: The player in Telegram
     Then "Love Letters" is playing
     And the queue holds "Love Letters", then "Summer 08"
 
+  Scenario: The albums most played first, each with its numbers
+    Given I heard "Summer 08" from start to end 2 times, 10 days ago
+    And I heard "Love Letters" from start to end 1 time, 3 days ago
+    When I open the library
+    And I press "💿 Albums"
+    And I press "🔥 Most played"
+    Then the player lists "Metronomy - Summer 08 · 2▶", then "Metronomy - Love Letters · 1▶"
+    When I press "Metronomy - Summer 08 · 2▶"
+    Then the player says "Metronomy - Summer 08\nPlayed twice; last played 10 days ago."
+    When I press "◀ Back"
+    Then the player says "🔥 Most played"
+
+  Scenario: The albums most skipped first, also ones played a lot
+    Given I skipped "Summer 08" 2 times, 5 days ago
+    And I skipped "Love Letters" 1 time, 4 days ago
+    When I open the library
+    And I press "💿 Albums"
+    And I press "⏭ Most skipped"
+    Then the player lists "Metronomy - Summer 08 · 2⏭", then "Metronomy - Love Letters · 2▶ 1⏭"
+
   Scenario: A playlist shows its albums before it plays
     Given I heard "Love Letters" from start to end 2 times, 10 days ago
     And I heard "Summer 08" from start to end 1 time, 10 days ago

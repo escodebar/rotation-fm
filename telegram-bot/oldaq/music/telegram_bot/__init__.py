@@ -338,11 +338,15 @@ def artists_of(albums):
     return list(dict.fromkeys(album["artist"] for album in albums))
 
 
+ORDERS = {"plays": "🔥 Most played", "least": "🧊 Least played", "skips": "⏭ Most skipped"}
+
+
 def artists_view(albums, page):
     artists = artists_of(albums)
     start = page * ARTISTS_PAGE
-    rows = [[{"text": artist, "callback_data": f"artist:{start + i}"}]
-            for i, artist in enumerate(artists[start:start + ARTISTS_PAGE])]
+    rows = [[{"text": title, "callback_data": f"order:{by}:0"} for by, title in ORDERS.items()]]
+    rows += [[{"text": artist, "callback_data": f"artist:{start + i}"}]
+             for i, artist in enumerate(artists[start:start + ARTISTS_PAGE])]
     navigation = []
     if page > 0:
         navigation.append({"text": "◀ Previous", "callback_data": f"artists:{page - 1}"})
@@ -362,12 +366,64 @@ def artist_view(albums, index):
     return artist, rows
 
 
-def album_view(albums, index, admin=True):
-    """An album's card; checking it (which can remove it) is for admins."""
+def counts(numbers):
+    return " ".join(([f"{numbers['plays']}▶"] if numbers["plays"] else [])
+                    + ([f"{numbers['skips']}⏭"] if numbers["skips"] else []))
+
+
+def order_view(albums, listed, by, page):
+    """The albums in one of curator stats' orders (listed: its numbers, in
+    order), ten per page, each with its numbers."""
+    index = {(a["artist"], a["album"]): i for i, a in enumerate(albums)}
+    entries = [(index[(n["artist"], n["album"])], n) for n in listed if (n["artist"], n["album"]) in index]
+    start = page * ARTISTS_PAGE
+    rows = [[{"text": f"{name(albums[i])} · {counts(n)}", "callback_data": f"album:{i}:{by}:{page}"}]
+            for i, n in entries[start:start + ARTISTS_PAGE]]
+    navigation = []
+    if page > 0:
+        navigation.append({"text": "◀ Previous", "callback_data": f"order:{by}:{page - 1}"})
+    if start + ARTISTS_PAGE < len(entries):
+        navigation.append({"text": "Next ▶", "callback_data": f"order:{by}:{page + 1}"})
+    if navigation:
+        rows.append(navigation)
+    rows.append([{"text": "◀ Back", "callback_data": "artists:0"}])
+    title = ORDERS[by] if entries else f"{ORDERS[by]}: nothing {'skipped' if by == 'skips' else 'played'} yet."
+    return title, rows
+
+
+def times(count):
+    return {1: "once", 2: "twice"}.get(count, f"{count} times")
+
+
+def numbers_text(numbers, now):
+    """An album's plays and skips in words, for its card."""
+    if not numbers or not (numbers["plays"] or numbers["skips"]):
+        return "Not played yet."
+    said = []
+    if numbers["plays"]:
+        said.append(f"Played {times(numbers['plays'])}")
+    if numbers["skips"]:
+        said.append(f"{'skipped' if said else 'Skipped'} {times(numbers['skips'])}")
+    if not numbers["plays"]:
+        return f"{', '.join(said)}; not played yet."
+    days = round((now - datetime.datetime.fromisoformat(numbers["last_played"])) / datetime.timedelta(days=1))
+    when = {0: "today", 1: "yesterday"}.get(days, f"{days} days ago")
+    return f"{', '.join(said)}; last played {when}."
+
+
+def album_view(albums, index, admin=True, numbers=..., came_from=None, now=None):
+    """An album's card, with its numbers when they're known (numbers: curator
+    stats' for it, None when it has none); checking it (which can remove it)
+    is for admins. Back leads to the order it was chosen from, or its artist."""
     album = albums[index]
-    artist = artists_of(albums).index(album["artist"])
-    back = {"text": "◀ Back", "callback_data": f"artist:{artist}"}
-    return name(album), [
+    if came_from:
+        back = {"text": "◀ Back", "callback_data": f"order:{came_from}"}
+    else:
+        back = {"text": "◀ Back", "callback_data": f"artist:{artists_of(albums).index(album['artist'])}"}
+    text = name(album)
+    if numbers is not ...:
+        text += "\n" + numbers_text(numbers, now or datetime.datetime.now(datetime.timezone.utc))
+    return text, [
         [{"text": "▶ Play now", "callback_data": f"now:{index}"},
          {"text": "⏭ Play next", "callback_data": f"next:{index}"}],
         [{"text": "🩺 Check", "callback_data": f"check:{index}"}, back] if admin else [back],
@@ -528,6 +584,25 @@ async def edit(bot, chat_id, message_id, text, buttons):
             log.warning("could not update a player: %s", error)
 
 
+async def curator_stats(by):
+    """curator stats' numbers in one order, or None when it can't say."""
+    output = await command("curator", "stats", "--json", "--by", by)
+    lines = [line for line in output.splitlines() if line.startswith("{")]
+    if not lines and output.strip():
+        log.warning("curator stats: %s", output.strip().splitlines()[-1])
+        return None
+    return [json.loads(line) for line in lines]
+
+
+async def album_numbers(context):
+    """Every album's numbers, by (artist, album); None when they can't be known."""
+    if "numbers" not in context.chat_data:
+        played, skipped = await curator_stats("plays"), await curator_stats("skips")
+        context.chat_data["numbers"] = None if played is None or skipped is None else {
+            (n["artist"], n["album"]): n for n in played + skipped}
+    return context.chat_data["numbers"]
+
+
 async def all_albums():
     return [json.loads(line) for line in (await dj("albums", "--json")).splitlines() if line.startswith("{")]
 
@@ -625,9 +700,24 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         players.status = None
         note = await act(update, context, action[1:], "play", argument, *(["--shuffle"] if action == "pshuffle" else []))
         await players.show(context.bot, chat_id, message_id, note)
+    elif action == "order":
+        by, _, page = argument.partition(":")
+        if page == "0" or "albums" not in context.chat_data:
+            context.chat_data["albums"] = await all_albums()
+            context.chat_data.pop("numbers", None)
+        orders = context.chat_data.setdefault("orders", {})  # by order: its numbers
+        if page == "0" or by not in orders:
+            orders[by] = await curator_stats(by)
+        listed = orders[by]
+        record(context, user, "browsed", what="albums", order=by, page=int(page))
+        if listed is None:
+            await browse(("I can't count the plays right now.", [[{"text": "◀ Back", "callback_data": "artists:0"}]]))
+        else:
+            await browse(order_view(context.chat_data["albums"], listed, by, int(page)))
     elif action == "artists":
         if argument == "0" or "albums" not in context.chat_data:
             context.chat_data["albums"] = await all_albums()
+            context.chat_data.pop("numbers", None)
         record(context, user, "browsed", what="albums", page=int(argument))
         await browse(artists_view(context.chat_data["albums"], int(argument)))
     elif action in ("artist", "album", "now", "next", "check"):
@@ -635,13 +725,16 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not albums:  # the bot restarted since this message was sent
             await players.show(context.bot, chat_id, message_id)
             return
-        index = int(argument)
+        index, _, came_from = argument.partition(":")
+        index = int(index)
         if action == "artist":
             record(context, user, "browsed", what="artist", artist=artists_of(albums)[index])
             await browse(artist_view(albums, index))
         elif action == "album":
             record(context, user, "browsed", what="album", album=albums[index])
-            await browse(album_view(albums, index, admin=admin))
+            numbers = await album_numbers(context)
+            known = ... if numbers is None else numbers.get((albums[index]["artist"], albums[index]["album"]))
+            await browse(album_view(albums, index, admin=admin, numbers=known, came_from=came_from or None))
         elif action == "check":
             album = albums[index]
             await edit(context.bot, chat_id, message_id, f"Checking {name(album)} ...", [])

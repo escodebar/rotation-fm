@@ -28,8 +28,9 @@ options and flake outputs, service names). The Python namespace stays
 ## Architecture
 
 `docs/` holds the overall documentation: `setup.md`, `architecture.md`
-(who accesses what; update its diagrams when the parts change) and
-`development.md`.
+(who accesses what; update its diagrams when the parts change),
+`development.md`, `operations.md` and `events.md` (every event in one
+place; update it with a component's events).
 
 The architecture is provided by folder structure. Each folder is self-documenting.
 

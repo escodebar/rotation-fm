@@ -68,7 +68,7 @@ sudo systemctl --user -M rotation-fm@ status mpd 'rotation-fm-*'
 running. Their logs:
 
 ```bash
-sudo journalctl --user -M rotation-fm@ -u rotation-fm-tracker -u rotation-fm-telegram-bot -b
+sudo journalctl _UID=$(id -u rotation-fm) -b
 ```
 
 Then:
@@ -76,6 +76,8 @@ Then:
 1. Write `/player` to the bot: it shows what's playing.
 2. Copy an album into an incoming folder, and tap 📚 Library → 📥 Import.
 3. Play it from 💿 Albums. Once it played to the end, it counts.
+
+When something's off, see [operations](operations.md).
 
 ## Day to day
 

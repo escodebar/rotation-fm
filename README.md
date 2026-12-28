@@ -86,6 +86,8 @@ command line, the [Telegram bot](telegram-bot/README.md) from your phone.
 |--------------------------------------------|--------------------------------------------------|
 | [Setup](docs/setup.md)                     | getting it running on NixOS, step by step, and day to day |
 | [Architecture](docs/architecture.md)       | who accesses what, one action end to end, the rules the parts keep |
+| [Operations](docs/operations.md)             | checking on it, what to do when something's off, backups |
+| [Events](docs/events.md)                   | every event, in one place: what there is to analyse |
 | [Development](docs/development.md)         | the dev shell, running it locally, tests, how changes are made |
 
 Each component's README is its specification.

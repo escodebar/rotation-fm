@@ -73,35 +73,67 @@ Each component's README lists its own.
 Each component has its own `tests/`:
 
 ```bash
-pytest packages/dj        # one component
+pytest packages/dj        # one component, against fakes
+ROTATION_FM_TESTS=real pytest packages/dj   # ... against a real MPD and NATS
 pytest packages/telegram-bot -k guest
 pytest features           # the whole system, as scenarios (a few minutes)
 pytest features -m monthly  # the scenarios left out by default
 ```
 
-The [scenarios](../features/README.md) start a fresh system for each one:
+### Fakes and the real thing
+
+The same tests run two ways:
+
+| Run                         | Talks to                                  | Where                          |
+|-----------------------------|-------------------------------------------|--------------------------------|
+| `pytest packages/<x>`       | fakes: the event stream in a file, a fake MPD | your computer, GitHub      |
+| `ROTATION_FM_TESTS=real`    | the real thing: NATS, MPD                 | `nix build`: every deployment, the nightlies |
+
+The fakes make the tests fast and need no servers. The real runs check that
+the fakes still behave like the real thing: when a test passes with the fake
+and fails for real (a new MPD, a new NATS), the fake is out of date. Update it
+to match, so both pass again.
+
+| Package           | Fake                                                       |
+|-------------------|------------------------------------------------------------|
+| events            | none: it's the code that talks to NATS, so a real NATS always |
+| listening-tracker | none needed: MPD's answers are plain data in its tests     |
+| curator, telegram-bot, librarian | the event stream in a file (`ROTATION_FM_EVENTS_FILE`) |
+| dj                | a fake MPD, and the event stream in a file                 |
+
+beets, `flac` and `ffmpeg` aren't servers: the librarian's tests use them as
+they are, both ways.
+
+What the tests share is in `rotation_fm.events.testing`: the event stream
+(the `broker` fixture: a file, or a real NATS), and tiny albums that really
+play (`album`, `track`, `png` for covers). The albums are made with `flac` as
+each test needs them, in a few milliseconds; describe new test music there,
+once.
+
+The [scenarios](../features/README.md) always run against the real thing:
 MPD with silent output, NATS, beets, every component, and the bot against a
-stand-in Telegram.
+stand-in Telegram, a fresh system for each scenario.
 
-What the tests share is in `rotation_fm.events.testing`: a real NATS (the
-`broker` fixture), and tiny albums that really play (`album`, `track`,
-`png` for covers). The albums are made with `flac` as each test needs them,
-in a few milliseconds; describe new test music there, once.
+### Before committing
 
-Before committing, build everything the way a deployment does, tests
-included:
+Build everything the way a deployment does, real tests included:
 
 ```bash
 nix flake check
 ```
 
 Each component is a Nix package (`nix build .#dj`, ...) whose build runs its
-tests; `nix flake check` builds them all and runs the scenarios.
+tests against the real thing; `nix flake check` builds them all and runs the
+scenarios.
 
-GitHub runs each package's tests too, on every push and pull request
-([`tests.yml`](../.github/workflows/tests.yml)): the same `nix build`, one job
-per package. The scenarios don't run there; they play music, and are meant
-to run on real hardware.
+### On GitHub
+
+GitHub runs each package's tests with fakes on every push and pull request
+([`tests.yml`](../.github/workflows/tests.yml)): plain Python, each package
+installed with `pip`, one job per package. It installs only what's no server:
+`flac` and `ffmpeg`, and `nats-server` for the events package's own tests.
+Neither Nix nor the scenarios run there: building and the real thing are the
+nightlies' job, on real hardware.
 
 ## Layout
 

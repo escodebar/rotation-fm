@@ -126,3 +126,8 @@ The listening history's events from before it kept the local offset get
 | `ROTATION_FM_EVENTS_PASSWORD_FILE`  | none: file holding that user's password. Read at run time |
 | `<APP>_STATE`                       | `~/.local/share/rotation-fm/<app>`: where unsent events wait |
 | `<APP>_EVENTS`                      | on; `off` records nothing  |
+| `ROTATION_FM_EVENTS_FILE`           | none. For tests: the stream is this file instead of NATS (one event per line) |
+
+With `ROTATION_FM_EVENTS_FILE`, events are added to the file, read back from
+it, and `setup` has nothing to make: the same as NATS, for tests that aren't
+about NATS (see [development](../../docs/development.md#fakes-and-the-real-thing)).

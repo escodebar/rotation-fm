@@ -17,14 +17,19 @@ options and flake outputs, service names); in Python it's `rotation_fm`.
 - Spike and stabilize: the spike is over, we're stabilizing. Bug fixes come
   with a test that fails without the fix; new behavior comes with tests. Each
   component has its own `tests/`, run with `pytest packages/<component>` in the dev
-  shell and on every `nix build` (`nix flake check` runs them all). Test
-  against the real thing where its behavior matters (dj's tests run a real
-  MPD), not an imitation of it.
+  shell and on every `nix build` (`nix flake check` runs them all).
+- The same tests run two ways. By default against fakes of what the package
+  talks to (the event stream in a file, a fake MPD): fast, and what GitHub
+  runs. With `ROTATION_FM_TESTS=real`, against the real thing (NATS, MPD):
+  what `nix build` runs, so every deployment and the nightlies. A test that
+  passes with the fake and fails for real means the fake is out of date:
+  update it to match. The events package's own tests always use a real NATS.
 - `features/` describes the whole system in Gherkin scenarios (pytest-bdd),
   run against all components together. New behavior a user would notice gets
   a scenario there.
-- GitHub Actions (`.github/workflows/tests.yml`) builds and tests each
-  package on every push; not the scenarios, which run on real hardware.
+- GitHub Actions (`.github/workflows/tests.yml`) runs each package's tests
+  with fakes, in plain Python (no Nix), on every push; not the scenarios,
+  which run on real hardware.
 
 ## Architecture
 

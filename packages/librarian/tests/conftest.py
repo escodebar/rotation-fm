@@ -11,24 +11,14 @@ import subprocess
 import pytest
 
 from rotation_fm import librarian
-from rotation_fm.events.testing import broker, nats  # noqa: F401
+from rotation_fm.events.testing import broker, nats, track  # noqa: F401
 
 SECONDS = 1
 
 
 def make_track(path, artist, album, number, total=None, seconds=SECONDS):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tags = [f"--tag=ARTIST={artist}", f"--tag=ALBUMARTIST={artist}", f"--tag=ALBUM={album}",
-            f"--tag=TITLE=Track {number}", f"--tag=TRACKNUMBER={number}"]
-    if total:
-        tags.append(f"--tag=TRACKTOTAL={total}")
-    # Noise, without padding: like real music, the audio fills the file, so
-    # damage and cuts hit the audio (silence would leave mostly metadata).
-    subprocess.run(
-        ["flac", "--silent", "--no-padding", "--force-raw-format", "--endian=little", "--sign=signed",
-         "--channels=1", "--bps=16", "--sample-rate=8000", *tags, "-o", str(path), "-"],
-        input=os.urandom(2 * 8000 * seconds), check=True,
-    )
+    """Noise, like real music: damage and cuts hit the audio."""
+    return track(path, artist, album, number, total=total, seconds=seconds, noise=True)
 
 
 @pytest.fixture

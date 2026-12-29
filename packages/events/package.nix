@@ -2,6 +2,7 @@
   lib,
   python3Packages,
   nats-server,
+  flac,
 }:
 python3Packages.buildPythonPackage {
   pname = "rotation-fm-events"; # a library: named as its Python project
@@ -17,7 +18,7 @@ python3Packages.buildPythonPackage {
   dependencies = [python3Packages.paho-mqtt python3Packages.nats-py];
 
   pythonImportsCheck = ["rotation_fm.events"];
-  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.bcrypt nats-server];
+  nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.bcrypt nats-server flac]; # flac: the tiny albums
 
   meta = {
     description = "What happened in Rotation FM: published to NATS, kept in one stream";

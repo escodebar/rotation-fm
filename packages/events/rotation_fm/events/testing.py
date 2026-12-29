@@ -1,15 +1,26 @@
-"""A real NATS for tests, with JetStream, MQTT and the stream: start one per
-test session, empty it before each test.
+"""What every component's tests share.
+
+A real NATS, with JetStream, MQTT and the stream: start one per test session,
+empty it before each test.
 
     with Broker(tmp_path) as broker:
         environ = broker.environ  # ROTATION_FM_MQTT and ROTATION_FM_NATS
+
+Tiny albums that really play, made with `flac` (which must be on PATH), and
+covers that tell them apart:
+
+    album(music, "Metronomy", "Love Letters", tracks=3, cover=png(200, 0, 0))
+    track(folder / "Bonus.flac", "Metronomy", "Love Letters", 3)
 """
 
 import asyncio
 import json
+import os
 import socket
+import struct
 import subprocess
 import time
+import zlib
 from pathlib import Path
 
 from rotation_fm import events
@@ -89,6 +100,63 @@ class Broker:
 
     def read(self, app=None):
         return events.read(app=app, environ=self.environ)
+
+
+# --- Albums ------------------------------------------------------------------
+
+def png(red, green, blue, size=8):
+    """A real PNG of one color: covers that tell albums apart."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes([red, green, blue]) * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def track(path, artist, album, number, *, total=None, seconds=1, noise=False, picture=None):
+    """One FLAC track, 16-bit mono at 8 kHz, tagged as beets and MPD read it.
+
+    Silence by default. With noise=True, random audio without padding: like
+    real music, the audio fills the file, so damage and cuts hit the audio
+    (silence would leave mostly metadata). picture: a PNG embedded in the file.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tags = [f"--tag=ARTIST={artist}", f"--tag=ALBUMARTIST={artist}", f"--tag=ALBUM={album}",
+            f"--tag=TITLE=Track {number}", f"--tag=TRACKNUMBER={number}"]
+    if total:
+        tags.append(f"--tag=TRACKTOTAL={total}")
+    size = 2 * 8000 * seconds
+    options = ["--no-padding"] if noise else []
+    image = path.with_name(f".{path.name}.png")
+    if picture:
+        image.write_bytes(picture)
+        options.append(f"--picture={image}")
+    try:
+        subprocess.run(
+            ["flac", "--silent", "--force-raw-format", "--endian=little", "--sign=signed",
+             "--channels=1", "--bps=16", "--sample-rate=8000", *options, *tags, "-o", str(path), "-"],
+            input=os.urandom(size) if noise else bytes(size), check=True,
+        )
+    finally:
+        image.unlink(missing_ok=True)
+    return path
+
+
+def album(directory, artist, title, tracks=2, *, total=None, seconds=1, noise=False,
+          cover=None, embedded=None):
+    """An album in directory/artist/title: tracks named "01 Track 1.flac", ...
+
+    cover: a PNG as cover.png in the folder; embedded: one in every file.
+    Returns the tracks' paths.
+    """
+    folder = Path(directory) / artist / title
+    paths = [track(folder / f"{n:02} Track {n}.flac", artist, title, n, total=total,
+                   seconds=seconds, noise=noise, picture=embedded)
+             for n in range(1, tracks + 1)]
+    if cover:
+        (folder / "cover.png").write_bytes(cover)
+    return paths
 
 
 # Fixtures for a component's tests: `from rotation_fm.events.testing import nats, broker`

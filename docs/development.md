@@ -83,6 +83,11 @@ The [scenarios](../features/README.md) start a fresh system for each one:
 MPD with silent output, NATS, beets, every component, and the bot against a
 stand-in Telegram.
 
+What the tests share is in `rotation_fm.events.testing`: a real NATS (the
+`broker` fixture), and tiny albums that really play (`album`, `track`,
+`png` for covers). The albums are made with `flac` as each test needs them,
+in a few milliseconds; describe new test music there, once.
+
 Before committing, build everything the way a deployment does, tests
 included:
 

@@ -9,11 +9,9 @@ short to keep the scenarios quick.
 import json
 import os
 import socket
-import struct
 import subprocess
 import threading
 import time
-import zlib
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
@@ -25,6 +23,7 @@ from urllib.parse import parse_qs
 import mpd
 
 from rotation_fm import events as stream
+from rotation_fm.events.testing import album as make_album, png  # noqa: F401  (png: for conftest)
 
 TRACKS_PER_ALBUM = 3
 # When playback starts, MPD fills its output ahead, so the first track seems
@@ -164,20 +163,8 @@ audio_output {{
 
     def add_album(self, artist, album, into=None):
         """Make an album of silent tracks, in the music folder or another one."""
-        folder = (into or self.music) / artist / album
-        folder.mkdir(parents=True)
-        silence = bytes(2 * 8000 * TRACK_SECONDS)  # 16-bit mono at 8 kHz
-        tracks = []
-        for n in range(1, TRACKS_PER_ALBUM + 1):
-            path = folder / f"{n:02} Track {n}.flac"
-            subprocess.run(
-                ["flac", "--silent", "--force-raw-format", "--endian=little", "--sign=signed",
-                 "--channels=1", "--bps=16", "--sample-rate=8000",
-                 f"--tag=ARTIST={artist}", f"--tag=ALBUMARTIST={artist}", f"--tag=ALBUM={album}",
-                 f"--tag=TITLE=Track {n}", f"--tag=TRACKNUMBER={n}", "-o", str(path), "-"],
-                input=silence, check=True,
-            )
-            tracks.append(str(path.relative_to(into or self.music)))
+        paths = make_album(into or self.music, artist, album, TRACKS_PER_ALBUM, seconds=TRACK_SECONDS)
+        tracks = [str(path.relative_to(into or self.music)) for path in paths]
         if into is None:
             self.albums[album] = tracks
 
@@ -306,15 +293,6 @@ audio_output {{
             if not albums or albums[-1] != album:
                 albums.append(album)
         return albums
-
-
-def png(red, green, blue, size=8):
-    """A real PNG of one color: covers that tell albums apart."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + bytes([red, green, blue]) * size for _ in range(size))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 class FakeTelegram:

@@ -6,8 +6,6 @@ so the tests run against MPD itself rather than an imitation of it.
 
 import shutil
 import socket
-import struct
-import zlib
 import subprocess
 import time
 from pathlib import Path
@@ -15,7 +13,7 @@ from pathlib import Path
 import mpd
 import pytest
 
-from rotation_fm.events.testing import broker, nats  # noqa: F401
+from rotation_fm.events.testing import album, broker, nats, png  # noqa: F401
 
 TRACK_SECONDS = 1
 
@@ -29,40 +27,15 @@ ALBUMS = {
 }
 
 
-def png(red, green, blue, size=8):
-    """A real PNG of one color: covers that tell albums apart."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + bytes([red, green, blue]) * size for _ in range(size))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-
-
 # Covers: one as an image in the album's folder, one embedded in the files.
 FOLDER_COVER = ("Love Letters", png(200, 0, 0))
 EMBEDDED_COVER = ("Night Thoughts", png(0, 0, 200))
 
 
-def make_album(directory, artist, album, tracks):
-    folder = directory / artist / album
-    folder.mkdir(parents=True)
-    silence = bytes(2 * 8000 * TRACK_SECONDS)  # 16-bit mono at 8 kHz
-    for n in range(1, tracks + 1):
-        subprocess.run(
-            ["flac", "--silent", "--force-raw-format", "--endian=little", "--sign=signed",
-             "--channels=1", "--bps=16", "--sample-rate=8000",
-             f"--tag=ARTIST={artist}", f"--tag=ALBUMARTIST={artist}", f"--tag=ALBUM={album}",
-             f"--tag=TITLE=Track {n}", f"--tag=TRACKNUMBER={n}",
-             "-o", str(folder / f"{n:02} Track {n}.flac"), "-"],
-            input=silence, check=True,
-        )
-    if album == FOLDER_COVER[0]:
-        (folder / "cover.png").write_bytes(FOLDER_COVER[1])
-    if album == EMBEDDED_COVER[0]:
-        (folder / "embedded.png").write_bytes(EMBEDDED_COVER[1])
-        for track in sorted(folder.glob("*.flac")):
-            subprocess.run(["metaflac", f"--import-picture-from={folder / 'embedded.png'}", str(track)], check=True)
-        (folder / "embedded.png").unlink()
+def make_album(directory, artist, title, tracks):
+    album(directory, artist, title, tracks, seconds=TRACK_SECONDS,
+          cover=FOLDER_COVER[1] if title == FOLDER_COVER[0] else None,
+          embedded=EMBEDDED_COVER[1] if title == EMBEDDED_COVER[0] else None)
 
 
 def free_port():

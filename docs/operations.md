@@ -71,7 +71,7 @@ The bot sets its commands when it starts, so it's still the old one running:
   down).
 - An album counts as played only when heard from start to end, and as
   skipped only when another album was started while it played: see the
-  [curator's definitions](../curator/README.md#definitions).
+  [curator's definitions](../packages/curator/README.md#definitions).
 
 ### An album won't import
 
@@ -93,13 +93,13 @@ The bot sets its commands when it starts, so it's still the old one running:
 After deleting or copying album folders by hand, or an album that appears
 twice: `librarian tidy` (🧹 Tidy up in the bot). It asks about each folder
 no album knows, and removes albums whose files are gone. See the
-[librarian](../librarian/README.md#tidying-up).
+[librarian](../packages/librarian/README.md#tidying-up).
 
 ### No sound
 
 - MPD plays straight to the sound card: is anything else holding it
   (PipeWire, a desktop session)? See the [home-manager
-  module](../home-manager/README.md#use-it).
+  module](../modules/home-manager/README.md#use-it).
 - `dj status` says what MPD thinks it's doing; the bot's volume buttons need
   a mixer in MPD's output.
 

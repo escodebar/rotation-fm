@@ -1,0 +1,20 @@
+[project]
+name = "rotation-fm-librarian"
+license = "GPL-3.0-or-later"
+version = "0.1.0"
+description = "Keeps the music library: imports new music and asks about albums it can't place"
+requires-python = ">=3.12"
+dependencies = ["beets", "rotation-fm-events"]
+
+[project.scripts]
+librarian = "rotation_fm.librarian:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rotation_fm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

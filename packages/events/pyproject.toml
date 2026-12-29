@@ -1,0 +1,20 @@
+[project]
+name = "rotation-fm-events"
+license = "GPL-3.0-or-later"
+version = "0.1.0"
+description = "What happened in Rotation FM: published to NATS, kept in one stream"
+requires-python = ">=3.12"
+dependencies = ["paho-mqtt", "nats-py"]
+
+[project.scripts]
+rotation-fm-events = "rotation_fm.events:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rotation_fm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

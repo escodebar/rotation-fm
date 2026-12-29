@@ -27,7 +27,7 @@ The shell puts each component's folder on `PYTHONPATH` and provides:
 ## Running it locally
 
 With MPD running and beets configured (see the
-[librarian](../librarian/README.md#setup)), start NATS with JetStream and
+[librarian](../packages/librarian/README.md#setup)), start NATS with JetStream and
 MQTT, from a configuration file such as `nats.conf`:
 
 ```
@@ -54,7 +54,7 @@ For the bot, add `TELEGRAM_BOT_TOKEN` (a test bot of your own) and
 ### Configuration
 
 Everything is configured through environment variables; the
-[home-manager module](../home-manager/README.md) sets them for the services.
+[home-manager module](../modules/home-manager/README.md) sets them for the services.
 
 | Environment variable  | Default                                    |
 |-----------------------|--------------------------------------------|
@@ -62,7 +62,7 @@ Everything is configured through environment variables; the
 | `MPD_PORT`            | `6600`                                     |
 | `PLAYLISTS_DIR`       | `~/.local/share/mpd/playlists`             |
 | `ROTATION_FM_MQTT`    | `mqtt://localhost:1883`: where events are published |
-| `ROTATION_FM_NATS`    | `nats://localhost:4222`: where they're read back (a user and password: see [events](../events/README.md#configuration)) |
+| `ROTATION_FM_NATS`    | `nats://localhost:4222`: where they're read back (a user and password: see [events](../packages/events/README.md#configuration)) |
 | `BEETSDIR`            | `~/.config/beets`                          |
 | `LIBRARIAN_INCOMING`  | none: folders new music is copied into     |
 
@@ -73,8 +73,8 @@ Each component's README lists its own.
 Each component has its own `tests/`:
 
 ```bash
-pytest dj                 # one component
-pytest telegram-bot -k guest
+pytest packages/dj        # one component
+pytest packages/telegram-bot -k guest
 pytest features           # the whole system, as scenarios (a few minutes)
 pytest features -m monthly  # the scenarios left out by default
 ```
@@ -99,23 +99,32 @@ The folders are the architecture: each component is a folder with its README,
 its code and its tests.
 
 ```
-curator/
-  README.md            # what it does: the specification
-  pyproject.toml       # the Python project: rotation-fm-curator
-  package.nix          # the Nix package
-  oldaq/music/curator/ # the code, in the oldaq.music namespace
-  tests/
+packages/              # one folder per component, each its own package
+  curator/
+    README.md          # what it does: the specification
+    pyproject.toml     # the Python project: rotation-fm-curator
+    package.nix        # the Nix package
+    rotation_fm/curator/  # the code, in the rotation_fm namespace
+    tests/
+  dj/  events/  librarian/  listening-tracker/  telegram-bot/   # likewise
+modules/
+  home-manager/        # deploys it all
+features/              # the whole system, as scenarios
+docs/                  # what no single component owns
 ```
 
+Each package has its own `pyproject.toml` and `package.nix`, so changing one
+rebuilds, retests and restarts only it and what depends on it.
+
 - Python projects are named `rotation-fm-<component>` (the Nix package's
-  `pname`); the code lives in the `oldaq.music` namespace. Don't add an
-  `__init__.py` to `oldaq/` or `oldaq/music/`: they're namespace packages.
+  `pname`); the code lives in the `rotation_fm` namespace. Don't add an
+  `__init__.py` to `rotation_fm/`: it's a namespace package, shared by all
+  of them.
 - `rotation-fm` is the name wherever a machine reads one: Nix options, flake
   outputs, services.
-- [`events/`](../events/README.md) is the code every component shares for
-  publishing and reading events; it's named as its Python project
-  (`oldaq-music-events`).
-- [`home-manager/`](../home-manager/README.md) deploys it all; it reads MPD's
+- [`packages/events/`](../packages/events/README.md) is the code every component shares for
+  publishing and reading events.
+- [`modules/home-manager/`](../modules/home-manager/README.md) deploys it all; it reads MPD's
   and beets' configuration and doesn't set them.
 
 ## Updating dependencies

@@ -24,7 +24,7 @@ from urllib.parse import parse_qs
 
 import mpd
 
-from oldaq.music import events as stream
+from rotation_fm import events as stream
 
 TRACKS_PER_ALBUM = 3
 # When playback starts, MPD fills its output ahead, so the first track seems

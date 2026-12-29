@@ -16,12 +16,12 @@ in
   pkgs.mkShell {
     packages = [
       python
-      (command "rotation-fm-events" "oldaq.music.events")
-      (command "listening-tracker" "oldaq.music.listening_tracker")
-      (command "curator" "oldaq.music.curator")
-      (command "librarian" "oldaq.music.librarian")
-      (command "dj" "oldaq.music.dj")
-      (command "telegram-bot" "oldaq.music.telegram_bot")
+      (command "rotation-fm-events" "rotation_fm.events")
+      (command "listening-tracker" "rotation_fm.listening_tracker")
+      (command "curator" "rotation_fm.curator")
+      (command "librarian" "rotation_fm.librarian")
+      (command "dj" "rotation_fm.dj")
+      (command "telegram-bot" "rotation_fm.telegram_bot")
       pkgs.mpc
       pkgs.nats-server # the event stream
       pkgs.natscli # nats sub 'rotation-fm.>'
@@ -31,6 +31,6 @@ in
     ];
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-      export PYTHONPATH="$root/listening-tracker:$root/curator:$root/librarian:$root/events:$root/dj:$root/telegram-bot''${PYTHONPATH:+:$PYTHONPATH}"
+      export PYTHONPATH="$(printf "%s:" "$root"/packages/*)${PYTHONPATH:-}"
     '';
   }

@@ -20,26 +20,26 @@ started at boot. See [architecture](architecture.md) for how the parts fit.
 ## Steps
 
 1. **Add the flake input**, following your nixpkgs:
-   [home-manager module: Use it](../home-manager/README.md#use-it).
+   [home-manager module: Use it](../modules/home-manager/README.md#use-it).
 
 2. **Make the user that runs it**, with linger, so its services start at
    boot without a login: [Run it on a box nobody logs
-   into](../home-manager/README.md#run-it-on-a-box-nobody-logs-into).
+   into](../modules/home-manager/README.md#run-it-on-a-box-nobody-logs-into).
 
 3. **Configure MPD** in that user's home-manager configuration: the music
    directory, and an ALSA output naming the sound card (and its mixer, to
    change the volume from Telegram):
-   [home-manager module](../home-manager/README.md#use-it),
-   [music daemon](../music-daemon/README.md).
+   [home-manager module](../modules/home-manager/README.md#use-it),
+   [music daemon](mpd.md).
 
 4. **Configure beets** (`programs.beets`): the same music directory as MPD,
    the `musicbrainz` plugin to recognize albums, and MPD's rescan after
-   imports: [librarian: Setup](../librarian/README.md#setup).
+   imports: [librarian: Setup](../packages/librarian/README.md#setup).
 
 5. **Set up NATS** in your NixOS configuration: JetStream and MQTT on
    `127.0.0.1`, with a password whose hash goes in the configuration and
    whose value goes in sops: [home-manager module:
-   NATS](../home-manager/README.md#nats).
+   NATS](../modules/home-manager/README.md#nats).
 
 6. **Add the secrets** to your sops file, each readable only by that user:
 
@@ -52,7 +52,7 @@ started at boot. See [architecture](architecture.md) for how the parts fit.
    They're read from files at run time; none ends up in the Nix store.
 
 7. **Enable Rotation FM** (`services.rotation-fm`): the incoming folders and
-   the bot: [home-manager module: Options](../home-manager/README.md#options).
+   the bot: [home-manager module: Options](../modules/home-manager/README.md#options).
 
 8. **Deploy:** `nixos-rebuild switch`.
 

@@ -22,7 +22,7 @@ actually listened to. They show up in every MPD client.
 | Forgotten            | played at least 3 times, but not in the past year       | rediscovering old favourites |
 | Keepers              | played in at least 3 different quarters of the year     | what to buy on vinyl        |
 
-The [curator](curator/README.md) makes them; its README has the exact
+The [curator](packages/curator/README.md) makes them; its README has the exact
 definitions (what counts as played, skipped, a quarter).
 
 ## Motivation
@@ -54,7 +54,7 @@ buy it on vinyl.
 - **MPD** plays the music; any client can control it.
 - The **listening tracker** follows MPD and publishes what was played, track
   by track.
-- Every component publishes what happened as [events](events/README.md) to
+- Every component publishes what happened as [events](packages/events/README.md) to
   **NATS**, which keeps them all in one stream.
 - The **curator** reads the albums from the library and what was played from
   the stream, and writes the playlists where MPD finds them.
@@ -62,22 +62,22 @@ buy it on vinyl.
 
 Any MPD client can play the music (`mpc`, ncmpcpp, a phone app): what's played
 is recorded at MPD, not in the client, and the playlists show up in every
-client as MPD playlists. [dj](dj/README.md) plays them album by album from the
-command line, the [Telegram bot](telegram-bot/README.md) from your phone.
+client as MPD playlists. [dj](packages/dj/README.md) plays them album by album from the
+command line, the [Telegram bot](packages/telegram-bot/README.md) from your phone.
 [Architecture](docs/architecture.md) shows who accesses what.
 
 ## Components
 
 | Folder                                     | What it is                                       |
 |--------------------------------------------|--------------------------------------------------|
-| [music-daemon](music-daemon/README.md)     | MPD, the music server, and how it's set up       |
-| [listening-tracker](listening-tracker/README.md) | follows MPD, publishes what was played      |
-| [events](events/README.md)                 | publishing to NATS and reading the stream back   |
-| [curator](curator/README.md)               | makes the playlists, and defines them            |
-| [librarian](librarian/README.md)           | imports new music, keeps the library sound and tidy |
-| [dj](dj/README.md)                         | plays the playlists album by album, from the terminal |
-| [telegram-bot](telegram-bot/README.md)     | the same from your phone, for you and your guests |
-| [home-manager](home-manager/README.md)     | runs it all on NixOS, including how to set up NATS |
+| [MPD](docs/mpd.md)                         | the music server, and how it's set up            |
+| [listening-tracker](packages/listening-tracker/README.md) | follows MPD, publishes what was played      |
+| [events](packages/events/README.md)                 | publishing to NATS and reading the stream back   |
+| [curator](packages/curator/README.md)               | makes the playlists, and defines them            |
+| [librarian](packages/librarian/README.md)           | imports new music, keeps the library sound and tidy |
+| [dj](packages/dj/README.md)                         | plays the playlists album by album, from the terminal |
+| [telegram-bot](packages/telegram-bot/README.md)     | the same from your phone, for you and your guests |
+| [home-manager](modules/home-manager/README.md)     | runs it all on NixOS, including how to set up NATS |
 | [features](features/README.md)             | how the whole system behaves, as scenarios       |
 
 ## Documentation

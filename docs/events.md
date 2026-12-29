@@ -2,7 +2,7 @@
 
 Every event any part of Rotation FM publishes, in one place: what's there to
 analyse. The format, the stream and how events wait while NATS is away are
-in [events](../events/README.md); each component's README is the
+in [events](../packages/events/README.md); each component's README is the
 specification of its own events and has the details. When the two disagree,
 the component's README wins.
 
@@ -23,9 +23,9 @@ details carry artist, title, MusicBrainz album id and one file's path.
 
 ## What happened to the music
 
-From the [listening tracker](../listening-tracker/README.md), following MPD:
+From the [listening tracker](../packages/listening-tracker/README.md), following MPD:
 whatever played it, `who` and `via` are `mpd`. These are the raw listening;
-the [curator](../curator/README.md#definitions) works out album plays and
+the [curator](../packages/curator/README.md#definitions) works out album plays and
 skips from them.
 
 Each track event carries the `file`, its `musicbrainz_trackid`, how long it
@@ -45,7 +45,7 @@ library.
 
 ## What people asked for
 
-From [dj](../dj/README.md#what-it-records), whoever runs it: the terminal, or
+From [dj](../packages/dj/README.md#what-it-records), whoever runs it: the terminal, or
 the bot on someone's behalf (`via: telegram`).
 
 | Kind         | Details                                                  |
@@ -55,7 +55,7 @@ the bot on someone's behalf (`via: telegram`).
 | `skipped`    | the album skipped, and the one after it                  |
 | `set volume` | from, to, and the change asked for                       |
 
-From the [Telegram bot](../telegram-bot/README.md#what-it-records): who
+From the [Telegram bot](../packages/telegram-bot/README.md#what-it-records): who
 (Telegram id and name) and their role (`admin`, `guest`, `stranger`).
 
 | Kind               | Details                                              |
@@ -70,14 +70,14 @@ From the [Telegram bot](../telegram-bot/README.md#what-it-records): who
 
 ## What happened to the library
 
-From the [librarian](../librarian/README.md#what-it-records), one event per
+From the [librarian](../packages/librarian/README.md#what-it-records), one event per
 album: `imported` (and how it was matched), `put on hold`, `left out`,
 `already there`, `import failed`, `checked`, `removed` (after import, on
 request, or tidying up), `deleted` (a folder no album knew).
 
 ## The playlists
 
-From the [curator](../curator/README.md#what-it-records): `generated`, for each
+From the [curator](../packages/curator/README.md#what-it-records): `generated`, for each
 playlist it makes, with its albums in order and their ranks. Over time, every
 album's chart history: when it entered the Top 10, how long it stayed a
 Flavor of the Month.

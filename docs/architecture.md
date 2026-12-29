@@ -99,7 +99,7 @@ flowchart LR
 
 Only the curator reads the stream today: it counts plays and skips from the
 tracker's events. The rest is there for later analysis. See
-[events](../events/README.md) for the format.
+[events](../packages/events/README.md) for the format.
 
 ## Who reads and writes what
 
@@ -189,7 +189,7 @@ sequenceDiagram
 - **Events are only ever added.** NATS keeps them in one stream; readers replay
   it. The tracker publishes raw track events; album plays and skips are worked
   out when the curator reads them, from the definitions in
-  [curator](../curator/README.md#definitions).
+  [curator](../packages/curator/README.md#definitions).
 - **Recording is optional.** Every app works the same when NATS can't be
   reached: events wait in its own folder and are sent later.
 - **Events say who acted, through what, and whether it worked.** Several apps

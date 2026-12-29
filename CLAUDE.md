@@ -2,11 +2,10 @@
 
 An album filtering system for an MPD music setup: it records what is listened
 to and generates album playlists from it. See `README.md` for the intent, and
-`curator/README.md` for the definitions and the list of playlists.
+`packages/curator/README.md` for the definitions and the list of playlists.
 
 The name is `rotation-fm` wherever a machine-readable name is needed (Nix
-options and flake outputs, service names). The Python namespace stays
-`oldaq.music`.
+options and flake outputs, service names); in Python it's `rotation_fm`.
 
 ## How we work
 
@@ -17,7 +16,7 @@ options and flake outputs, service names). The Python namespace stays
 - Keep changes small and reviewable, committed directly on main.
 - Spike and stabilize: the spike is over, we're stabilizing. Bug fixes come
   with a test that fails without the fix; new behavior comes with tests. Each
-  component has its own `tests/`, run with `pytest <component>` in the dev
+  component has its own `tests/`, run with `pytest packages/<component>` in the dev
   shell and on every `nix build` (`nix flake check` runs them all). Test
   against the real thing where its behavior matters (dj's tests run a real
   MPD), not an imitation of it.
@@ -39,11 +38,11 @@ Decisions so far:
 - Playback is recorded at the server (MPD), never in a client.
 - The listening tracker publishes raw track events; album plays and skips
   are derived when the curator reads them, from the definitions in
-  `curator/README.md`.
+  `packages/curator/README.md`.
 - Components talk through MPD, the beets library and the event stream.
 - Playlists are written as `.m3u` files with absolute paths.
 - Applications publish events (MQTT) to NATS, which keeps them all in one
-  JetStream stream, only ever added to; readers replay it (`events/` holds
+  JetStream stream, only ever added to; readers replay it (`packages/events/` holds
   the shared code). No application opens another's storage. NATS runs on the
   machine like MPD; the home-manager module only makes the stream. Recording
   is optional: an application works the same when NATS can't be reached.
@@ -55,19 +54,20 @@ Decisions so far:
   dj through MPD, the curator through beets' database. dj plays,
   it doesn't import.
 
-This is a monorepo of subsystems. Each component folder is its own Python
-project (`pyproject.toml`) holding its docs and code, in the `oldaq.music`
-namespace: e.g. `curator/oldaq/music/curator/`. Don't add
-`__init__.py` to `oldaq/` or `oldaq/music/` (implicit namespace packages).
+This is a monorepo of subsystems. Each component is a folder in `packages/`
+and its own Python project (`pyproject.toml`, named `rotation-fm-<component>`)
+holding its docs and code, in the `rotation_fm` namespace: e.g.
+`packages/curator/rotation_fm/curator/`. Don't add `__init__.py` to
+`rotation_fm/` (an implicit namespace package, shared by all of them).
 Each component also has a `package.nix`, exposed by the flake.
-`home-manager/` holds the module that deploys everything for a user; it only
+`modules/home-manager/` holds the module that deploys everything for a user; it only
 reads MPD's and beets' configuration, it doesn't set them, and NATS is set
 up in the NixOS configuration, not by the module.
 
 ## Development
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
-`.envrc`): `nix develop` or `direnv allow`. It puts the component folders on
+`.envrc`): `nix develop` or `direnv allow`. It puts the folders in `packages/` on
 `PYTHONPATH` and provides the `listening-tracker`, `curator`, `librarian`,
 `dj`, `telegram-bot` and `rotation-fm-events` commands, plus `beet`, `mpd`,
 `mpc`, `nats-server` and `nats`.

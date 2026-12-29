@@ -10,6 +10,7 @@ dependencies = ["python-mpd2", "rotation-fm-events"]
 dj = "rotation_fm.dj:main"
 
 [tool.pytest.ini_options]
+faulthandler_timeout = 60  # a test this slow is stuck: print where, every thread
 testpaths = ["tests"]
 
 [build-system]

@@ -17,4 +17,5 @@ build-backend = "hatchling.build"
 packages = ["rotation_fm"]
 
 [tool.pytest.ini_options]
+faulthandler_timeout = 60  # a test this slow is stuck: print where, every thread
 testpaths = ["tests"]

@@ -3,6 +3,7 @@
 import json
 import shutil
 import socket
+import struct
 import threading
 
 import pytest
@@ -176,7 +177,12 @@ def test_incoming_folders_are_never_deleted(beets, capsys, tmp_path):
 
 
 class FakeMPD:
-    """Answers like MPD and remembers the commands it was sent."""
+    """Answers like MPD and remembers the commands it was sent.
+
+    Each connection is served on its own: beets connects once per change it
+    made, one after the other, without a timeout, and hangs up after
+    "close". A client hanging up mustn't stop the others from being answered.
+    """
 
     def __init__(self):
         self.server = socket.create_server(("127.0.0.1", 0))
@@ -187,13 +193,22 @@ class FakeMPD:
     def serve(self):
         while True:
             connection, _ = self.server.accept()
+            threading.Thread(target=self.answer, args=(connection,), daemon=True).start()
+
+    def answer(self, connection):
+        try:
             with connection, connection.makefile("rwb") as stream:
                 stream.write(b"OK MPD 0.23.0\n")
                 stream.flush()
                 for line in stream:
-                    self.commands.append(line.decode().strip())
+                    command = line.decode().strip()
+                    self.commands.append(command)
+                    if command == "close":  # MPD hangs up without a word
+                        return
                     stream.write(b"updating_db: 1\nOK\n")
                     stream.flush()
+        except OSError:  # the client hung up first
+            pass
 
 
 @pytest.fixture
@@ -203,6 +218,19 @@ def mpd(beets, tmp_path):
     config.write_text(config.read_text().replace("plugins: []", "plugins: [mpdupdate]")
                       + f"mpd:\n  host: 127.0.0.1\n  port: {fake.port}\n")
     return fake
+
+
+def test_the_stand_in_mpd_answers_after_a_client_hung_up_abruptly():
+    fake = FakeMPD()
+    rude = socket.create_connection(("127.0.0.1", fake.port), timeout=5)
+    rude.recv(100)  # the greeting
+    rude.sendall(b"update\n")
+    rude.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    rude.close()  # a reset, before the answer is read
+
+    polite = socket.create_connection(("127.0.0.1", fake.port), timeout=5)
+    assert polite.recv(100).startswith(b"OK MPD")
+    polite.close()
 
 
 def test_mpd_rescans_after_a_folder_is_deleted(beets, mpd, capsys):

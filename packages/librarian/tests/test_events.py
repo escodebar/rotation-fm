@@ -109,8 +109,8 @@ def test_the_bot_says_who_is_acting(incoming, capsys, events, monkeypatch):
     assert (event["who"], event["via"]) == ("telegram:111", "telegram")
 
 
-def test_without_nats_the_librarian_does_the_same(incoming, capsys, monkeypatch, tmp_path, events):
-    monkeypatch.setenv("ROTATION_FM_MQTT", "mqtt://127.0.0.1:9")
+def test_without_nats_the_librarian_does_the_same(incoming, capsys, monkeypatch, tmp_path, events, broker):
+    broker.away(monkeypatch)
     incoming("Suede", "Night Thoughts")
 
     assert len(import_(capsys)["pending"]) == 1

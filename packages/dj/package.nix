@@ -25,6 +25,8 @@ python3Packages.buildPythonApplication {
 
   pythonImportsCheck = ["rotation_fm.dj"];
   # The tests run dj against a real MPD with tiny albums made with flac.
+  # The tests run against the real thing (NATS, MPD), not the fakes: see docs/development.md.
+  preCheck = "export ROTATION_FM_TESTS=real";
   nativeCheckInputs = [python3Packages.pytestCheckHook mpd flac nats-server];
 
   meta = {

@@ -51,6 +51,7 @@ class Broker:
     nats: str = "nats://localhost:4222"
     user: str | None = None
     password_file: str | None = None
+    file: str | None = None  # for tests: the stream is this file, not NATS
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -58,7 +59,8 @@ class Broker:
         return cls(mqtt=environ.get("ROTATION_FM_MQTT") or cls.mqtt,
                    nats=environ.get("ROTATION_FM_NATS") or cls.nats,
                    user=environ.get("ROTATION_FM_EVENTS_USER") or None,
-                   password_file=environ.get("ROTATION_FM_EVENTS_PASSWORD_FILE") or None)
+                   password_file=environ.get("ROTATION_FM_EVENTS_PASSWORD_FILE") or None,
+                   file=environ.get("ROTATION_FM_EVENTS_FILE") or None)
 
     def password(self):
         if self.password_file is None:
@@ -156,6 +158,12 @@ def publish(broker, events):
     many were sent, and the error that stopped the rest (or None)."""
     if not events:
         return 0, None
+    if broker.file:
+        try:
+            append(broker.file, events)
+        except OSError as error:
+            return 0, error
+        return len(events), None
     import paho.mqtt.client as mqtt
 
     url = urlsplit(broker.mqtt)
@@ -192,6 +200,37 @@ def publish(broker, events):
     return sent, None
 
 
+# --- The stream in a file, for tests --------------------------------------------
+
+
+def append(path, events):
+    """Add events to the stream in a file; it must have been made (setup)."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"no stream at {path}")
+    with open(path, "a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        stream.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in events)
+
+
+def read_file(path, app):
+    try:
+        with open(path) as stream:
+            events = [json.loads(line) for line in stream if line.strip()]
+    except OSError as error:
+        raise ConnectionError(f"can't read the stream at {path} ({error})") from error
+    return [e for e in events if app is None or e["app"] == app]
+
+
+def setup_file(path):
+    if os.path.exists(path):
+        return False
+    try:
+        open(path, "x").close()
+    except OSError as error:
+        raise ConnectionError(f"can't make the stream at {path} ({error})") from error
+    return True
+
+
 def user():
     try:
         return getpass.getuser()
@@ -226,7 +265,11 @@ def parsed(time):
 def read(app=None, since=None, environ=None):
     """Replay the stream: the events (of one app, if given; since a time, if
     given), oldest first. Raises when NATS can't be reached."""
-    events = asyncio.run(_read(Broker.from_environ(environ), app, since))
+    broker = Broker.from_environ(environ)
+    if broker.file:
+        events = read_file(broker.file, app)
+    else:
+        events = asyncio.run(_read(broker, app, since))
     if since is not None:
         events = [e for e in events if parsed(e["time"]) >= since]
     return sorted(events, key=lambda e: parsed(e["time"]))
@@ -264,7 +307,10 @@ def setup(environ=None, wait=0):
     deadline = time.monotonic() + wait
     while True:
         try:
-            return asyncio.run(_setup(Broker.from_environ(environ)))
+            broker = Broker.from_environ(environ)
+            if broker.file:
+                return setup_file(broker.file)
+            return asyncio.run(_setup(broker))
         except ConnectionError:
             if time.monotonic() >= deadline:
                 raise
@@ -334,7 +380,11 @@ def import_database(app, path, environ=None):
     events = from_database(app, path)
     known = {key(e) for e in read(app=app, environ=environ)}
     new = [e for e in events if key(e) not in known]
-    asyncio.run(_publish(Broker.from_environ(environ), new))
+    broker = Broker.from_environ(environ)
+    if broker.file:
+        append(broker.file, new)
+    else:
+        asyncio.run(_publish(broker, new))
     return len(new), len(events) - len(new)
 
 

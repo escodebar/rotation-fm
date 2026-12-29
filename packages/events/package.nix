@@ -18,6 +18,8 @@ python3Packages.buildPythonPackage {
   dependencies = [python3Packages.paho-mqtt python3Packages.nats-py];
 
   pythonImportsCheck = ["rotation_fm.events"];
+  # The tests run against the real thing (NATS, MPD), not the fakes: see docs/development.md.
+  preCheck = "export ROTATION_FM_TESTS=real";
   nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.bcrypt nats-server flac]; # flac: the tiny albums
 
   meta = {

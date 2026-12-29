@@ -159,6 +159,43 @@ def album(directory, artist, title, tracks=2, *, total=None, seconds=1, noise=Fa
     return paths
 
 
+class FileStream:
+    """The stream in a file, standing in for NATS (ROTATION_FM_EVENTS_FILE):
+    the same reading, emptying and going away as a Broker."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.environ = {"ROTATION_FM_EVENTS_FILE": str(self.path)}
+
+    def setup(self, environ=None):
+        return events.setup({**self.environ, **(environ or {})})
+
+    def empty(self, environ=None):
+        self.path.unlink(missing_ok=True)
+        self.setup(environ)
+
+    def read(self, app=None):
+        return events.read(app=app, environ=self.environ)
+
+    def away(self, monkeypatch):
+        """No stream to be reached, for this test."""
+        monkeypatch.setenv("ROTATION_FM_EVENTS_FILE", str(self.path.parent / "nowhere" / "stream.jsonl"))
+
+
+def _away(broker, monkeypatch):
+    """No NATS to be reached, for this test: nothing listens on port 9."""
+    monkeypatch.setenv("ROTATION_FM_MQTT", "mqtt://127.0.0.1:9")
+    monkeypatch.setenv("ROTATION_FM_NATS", "nats://127.0.0.1:9")
+
+
+Broker.away = _away
+
+
+def real():
+    """Whether the tests run against the real thing (ROTATION_FM_TESTS=real)."""
+    return os.environ.get("ROTATION_FM_TESTS", "").lower() == "real"
+
+
 # Fixtures for a component's tests: `from rotation_fm.events.testing import nats, broker`
 # in its conftest.py, then ask for `broker` (or make it autouse there).
 try:
@@ -172,11 +209,23 @@ else:
         with Broker(tmp_path_factory.mktemp("nats")) as broker:
             yield broker
 
-    @pytest.fixture
-    def broker(nats, monkeypatch):
-        """NATS with an empty stream, where this process and the commands it
-        runs publish (ROTATION_FM_MQTT, ROTATION_FM_NATS)."""
-        nats.empty()
-        for name, value in nats.environ.items():
+    def _use(stream, monkeypatch):
+        stream.empty()
+        for name, value in stream.environ.items():
             monkeypatch.setenv(name, value)
-        return nats
+        return stream
+
+    @pytest.fixture
+    def broker(request, tmp_path, monkeypatch):
+        """An empty event stream, where this process and the commands it runs
+        publish: a file, or with ROTATION_FM_TESTS=real a real NATS. Both have
+        read(app), empty() and away(monkeypatch)."""
+        if real():
+            return _use(request.getfixturevalue("nats"), monkeypatch)
+        return _use(FileStream(tmp_path / "stream.jsonl"), monkeypatch)
+
+    @pytest.fixture
+    def nats_broker(nats, monkeypatch):
+        """A real NATS with an empty stream, whatever ROTATION_FM_TESTS says:
+        for the tests of the code that talks to NATS."""
+        return _use(nats, monkeypatch)

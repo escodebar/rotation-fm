@@ -25,6 +25,8 @@ python3Packages.buildPythonApplication {
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [dj librarian curator])];
 
   pythonImportsCheck = ["rotation_fm.telegram_bot"];
+  # The tests run against the real thing (NATS, MPD), not the fakes: see docs/development.md.
+  preCheck = "export ROTATION_FM_TESTS=real";
   nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {

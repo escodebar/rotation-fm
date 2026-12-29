@@ -22,6 +22,8 @@ python3Packages.buildPythonApplication {
   # Changes to the library go through the beets command line, of the same
   # beets; flac and ffmpeg check that tracks play to the end.
   makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath [python3Packages.beets flac ffmpeg-headless])];
+  # The tests run against the real thing (NATS, MPD), not the fakes: see docs/development.md.
+  preCheck = "export ROTATION_FM_TESTS=real";
   nativeCheckInputs = [python3Packages.pytestCheckHook python3Packages.beets flac ffmpeg-headless nats-server];
 
   pythonImportsCheck = ["rotation_fm.librarian"];

@@ -2,20 +2,11 @@
 
 from datetime import datetime, timedelta, timezone
 
-import pytest
 
 from rotation_fm.events import Events
-from rotation_fm.events.testing import Broker
 from rotation_fm.listening_tracker import Tracker, publish
 
 ZURICH = timezone(timedelta(hours=1))
-
-
-@pytest.fixture(scope="module")
-def broker(tmp_path_factory):
-    with Broker(tmp_path_factory.mktemp("nats")) as broker:
-        broker.setup()
-        yield broker
 
 
 def test_what_the_tracker_sees_is_published_as_mpds_doing(tmp_path, broker):

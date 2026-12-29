@@ -18,6 +18,8 @@ python3Packages.buildPythonApplication {
   dependencies = [python3Packages.beets events];
 
   pythonImportsCheck = ["rotation_fm.curator"];
+  # The tests run against the real thing (NATS, MPD), not the fakes: see docs/development.md.
+  preCheck = "export ROTATION_FM_TESTS=real";
   nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {

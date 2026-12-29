@@ -1,7 +1,9 @@
-"""A real MPD for dj's tests: its own process, silent output, tiny albums.
+"""An MPD for dj's tests, with tiny albums: the fake (fake_mpd.py) by
+default, a real one (its own process, silent output) with
+ROTATION_FM_TESTS=real.
 
-dj's behavior depends on how MPD keeps its queue (played tracks stay in it),
-so the tests run against MPD itself rather than an imitation of it.
+dj's behavior depends on how MPD keeps its queue (played tracks stay in it):
+the fake must behave like MPD, and the real runs check that it does.
 """
 
 import shutil
@@ -13,7 +15,8 @@ from pathlib import Path
 import mpd
 import pytest
 
-from rotation_fm.events.testing import album, broker, nats, png  # noqa: F401
+from fake_mpd import FakeMPD
+from rotation_fm.events.testing import album, broker, nats, png, real  # noqa: F401
 
 TRACK_SECONDS = 1
 
@@ -46,13 +49,18 @@ def free_port():
 
 @pytest.fixture(scope="session")
 def mpd_server(tmp_path_factory):
-    for tool in ("mpd", "flac"):
+    """MPD's port on 127.0.0.1."""
+    for tool in ("mpd", "flac") if real() else ("flac",):
         if not shutil.which(tool):
             pytest.skip(f"{tool} is not installed")
     root = tmp_path_factory.mktemp("mpd")
     music = root / "music"
     for album, (artist, tracks) in ALBUMS.items():
         make_album(music, artist, album, tracks)
+    if not real():
+        with FakeMPD(music) as fake:
+            yield fake.port
+        return
     port = free_port()
     config = root / "mpd.conf"
     config.write_text(f"""

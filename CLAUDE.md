@@ -23,6 +23,8 @@ options and flake outputs, service names); in Python it's `rotation_fm`.
 - `features/` describes the whole system in Gherkin scenarios (pytest-bdd),
   run against all components together. New behavior a user would notice gets
   a scenario there.
+- GitHub Actions (`.github/workflows/tests.yml`) builds and tests each
+  package on every push; not the scenarios, which run on real hardware.
 
 ## Architecture
 

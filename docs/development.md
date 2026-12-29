@@ -93,6 +93,11 @@ nix flake check
 Each component is a Nix package (`nix build .#dj`, ...) whose build runs its
 tests; `nix flake check` builds them all and runs the scenarios.
 
+GitHub runs each package's tests too, on every push and pull request
+([`tests.yml`](../.github/workflows/tests.yml)): the same `nix build`, one job
+per package. The scenarios don't run there; they play music, and are meant
+to run on real hardware.
+
 ## Layout
 
 The folders are the architecture: each component is a folder with its README,

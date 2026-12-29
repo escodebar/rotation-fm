@@ -135,6 +135,10 @@ installed with `pip`, one job per package. It installs only what's no server:
 Neither Nix nor the scenarios run there: building and the real thing are the
 nightlies' job, on real hardware.
 
+The Python packages it installs are pinned to nixpkgs' versions in
+[`.github/constraints.txt`](../.github/constraints.txt), and so are Python
+and `nats-server` in the workflow.
+
 ## Layout
 
 The folders are the architecture: each component is a folder with its README,
@@ -177,4 +181,13 @@ checks catch what a new nixpkgs breaks before a deployment does:
 ```bash
 nix flake update
 nix flake check
+```
+
+Then bring GitHub's versions along: the ones in
+[`.github/constraints.txt`](../.github/constraints.txt), Python and
+`nats-server` in [`tests.yml`](../.github/workflows/tests.yml). Each package's
+version in nixpkgs:
+
+```bash
+nix eval --raw nixpkgs#python3Packages.beets.version
 ```

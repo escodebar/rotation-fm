@@ -1,0 +1,9 @@
+# The Python packages GitHub installs for the tests: the versions nixpkgs has
+# (flake.lock), so GitHub tests what a deployment runs. Update them with
+# flake.lock. PyPI has python-mpd2 up to 3.1.1; nixpkgs builds 3.1.2 from
+# its source.
+beets==2.15.0
+python-telegram-bot==22.8
+python-mpd2==3.1.1
+nats-py==2.16.0
+paho-mqtt==2.2.0

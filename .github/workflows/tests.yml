@@ -1,6 +1,7 @@
-# Each package's tests, as `nix build` runs them: on every push and pull
-# request. The scenarios in features/ don't run here: they play music, and
-# run on real hardware instead.
+# Each package's tests against fakes (the event stream in a file, a fake
+# MPD), in plain Python: on every push and pull request. No Nix and no
+# scenarios: building, and the tests against the real thing, are the
+# nightlies' job, on real hardware. See docs/development.md.
 name: tests
 
 on:
@@ -16,17 +17,48 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NATS_SERVER: v2.15.4 # as in nixpkgs (flake.lock)
+  NATS_SERVER_SHA256: f18e89a0646174fef4eae3ba9f6e8bec96f277657f089f1c2e6b51d3f37b9d85
+
 jobs:
   package:
     name: ${{ matrix.package }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15  # a run takes about 2: longer is stuck
+    timeout-minutes: 15 # a run takes about 1: longer is stuck
     strategy:
       fail-fast: false
       matrix:
-        package: [events, listening-tracker, curator, librarian, dj, telegram-bot]
+        include:
+          # tools: what the tests use that isn't a Python package
+          - {package: events, tools: flac, nats: true} # its own tests: a real NATS
+          - {package: listening-tracker}
+          - {package: curator}
+          - {package: librarian, tools: flac ffmpeg} # beets checks with them
+          - {package: dj, tools: flac} # the test albums
+          - {package: telegram-bot}
+    env:
+      PACKAGE: ${{ matrix.package }}
+      TOOLS: ${{ matrix.tools }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Build and test
-        run: nix build --print-build-logs .#checks.x86_64-linux.${{ matrix.package }}
+      - uses: actions/setup-python@06d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14" # as in nixpkgs
+      - name: Tools
+        if: matrix.tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends $TOOLS
+      - name: NATS
+        if: matrix.nats
+        run: |
+          curl -sSfL -o nats.tgz "https://github.com/nats-io/nats-server/releases/download/$NATS_SERVER/nats-server-$NATS_SERVER-linux-amd64.tar.gz"
+          echo "$NATS_SERVER_SHA256  nats.tgz" | sha256sum -c -
+          tar xzf nats.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nats-server-$NATS_SERVER-linux-amd64" >> "$GITHUB_PATH"
+      - name: Install
+        run: pip install -c .github/constraints.txt ./packages/events "./packages/$PACKAGE" pytest bcrypt
+      - name: Test
+        working-directory: packages/${{ matrix.package }}
+        run: python -m pytest -p no:cacheprovider -rs

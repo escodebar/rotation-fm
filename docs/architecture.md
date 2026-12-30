@@ -195,5 +195,5 @@ sequenceDiagram
 - **Events say who acted, through what, and whether it worked.** Several apps
   recording the same action is fine: comparing them is the analysis's job.
 - **NATS and MPD are the machine's.** They're set up in the NixOS
-  configuration; the home-manager module only reads their settings and makes
-  the stream.
+  configuration (by the NixOS module, or by you); the home-manager module only
+  reads their settings and makes the stream.

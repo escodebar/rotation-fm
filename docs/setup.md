@@ -12,36 +12,26 @@ started at boot. See [architecture](architecture.md) for how the parts fit.
 
 - A NixOS machine with a flake-based configuration, with
   [home-manager](https://github.com/nix-community/home-manager)'s and
-  [sops-nix](https://github.com/Mic92/sops-nix)'s NixOS modules.
+  [sops-nix](https://github.com/Mic92/sops-nix)'s NixOS modules (or another
+  way to put secrets in files).
 - Your music: one folder per album.
 - For the Telegram bot: a bot token from [@BotFather](https://t.me/BotFather),
   and your Telegram user id (the bot tells you yours when you write to it).
 
 ## Steps
 
-1. **Add the flake input**, following your nixpkgs:
-   [home-manager module: Use it](../modules/home-manager/README.md#use-it).
+1. **Add the flake input**, following your nixpkgs and home-manager, and its
+   NixOS module: [NixOS module: Use it](../modules/nixos/README.md#use-it).
 
-2. **Make the user that runs it**, with linger, so its services start at
-   boot without a login: [Run it on a box nobody logs
-   into](../modules/home-manager/README.md#run-it-on-a-box-nobody-logs-into).
+2. **Choose NATS's password** and make its hash, which goes in the
+   configuration (the password itself goes in sops, next step):
 
-3. **Configure MPD** in that user's home-manager configuration: the music
-   directory, and an ALSA output naming the sound card (and its mixer, to
-   change the volume from Telegram):
-   [home-manager module](../modules/home-manager/README.md#use-it),
-   [music daemon](mpd.md).
+   ```bash
+   nix shell nixpkgs#natscli -c nats server passwd
+   ```
 
-4. **Configure beets** (`programs.beets`): the same music directory as MPD,
-   the `musicbrainz` plugin to recognize albums, and MPD's rescan after
-   imports: [librarian: Setup](../packages/librarian/README.md#setup).
-
-5. **Set up NATS** in your NixOS configuration: JetStream and MQTT on
-   `127.0.0.1`, with a password whose hash goes in the configuration and
-   whose value goes in sops: [home-manager module:
-   NATS](../modules/home-manager/README.md#nats).
-
-6. **Add the secrets** to your sops file, each readable only by that user:
+3. **Add the secrets** to your sops file, each readable only by the
+   `rotation-fm` user:
 
    | Secret                        | For                                   |
    |-------------------------------|---------------------------------------|
@@ -51,10 +41,18 @@ started at boot. See [architecture](architecture.md) for how the parts fit.
 
    They're read from files at run time; none ends up in the Nix store.
 
-7. **Enable Rotation FM** (`services.rotation-fm`): the incoming folders and
-   the bot: [home-manager module: Options](../modules/home-manager/README.md#options).
+4. **Enable Rotation FM** (`services.rotation-fm`): the sound card (an ALSA
+   output in `mpd.extraConfig`, and its mixer, to change the volume from
+   Telegram), the incoming folders, NATS's hash and password, and the bot:
+   [NixOS module](../modules/nixos/README.md), [music daemon](mpd.md).
 
-8. **Deploy:** `nixos-rebuild switch`.
+5. **Deploy:** `nixos-rebuild switch`.
+
+The module makes the `rotation-fm` user, sets up NATS, and configures that
+user's MPD, beets and Rotation FM: see [what it sets
+up](../modules/nixos/README.md#what-it-sets-up). To set those up yourself
+instead, use the [home-manager module](../modules/home-manager/README.md) on
+its own.
 
 ## Check it runs
 
@@ -63,7 +61,7 @@ systemctl status nats
 sudo systemctl --user -M rotation-fm@ status mpd 'rotation-fm-*'
 ```
 
-(`rotation-fm` being the user from step 2.) The event stream service
+(`rotation-fm` being the user the module made.) The event stream service
 (`rotation-fm-events`) has run once and exited; the tracker and the bot keep
 running. Their logs:
 

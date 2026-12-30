@@ -64,7 +64,9 @@ holding its docs and code, in the `rotation_fm` namespace: e.g.
 Each component also has a `package.nix`, exposed by the flake.
 `modules/home-manager/` holds the module that deploys everything for a user; it only
 reads MPD's and beets' configuration, it doesn't set them, and NATS is set
-up in the NixOS configuration, not by the module.
+up in the NixOS configuration, not by the module. `modules/nixos/` is a thin
+layer over it for the whole setup: it makes the user, sets up NATS, and
+gives that user's MPD and beets their defaults.
 
 ## Development
 

@@ -77,7 +77,8 @@ command line, the [Telegram bot](packages/telegram-bot/README.md) from your phon
 | [librarian](packages/librarian/README.md)           | imports new music, keeps the library sound and tidy |
 | [dj](packages/dj/README.md)                         | plays the playlists album by album, from the terminal |
 | [telegram-bot](packages/telegram-bot/README.md)     | the same from your phone, for you and your guests |
-| [home-manager](modules/home-manager/README.md)     | runs it all on NixOS, including how to set up NATS |
+| [nixos](modules/nixos/README.md)                   | the whole setup in a NixOS configuration: the user, NATS, MPD and beets |
+| [home-manager](modules/home-manager/README.md)     | runs it all for a user; MPD, beets and NATS set up by you |
 | [features](features/README.md)             | how the whole system behaves, as scenarios       |
 
 ## Documentation

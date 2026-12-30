@@ -96,12 +96,15 @@ nix flake check
 ```
 
 Each component is a Nix package (`nix build .#dj`, ...) whose build runs its
-tests; `nix flake check` builds them all and runs the scenarios.
+tests; `nix flake check` builds them all, runs the scenarios, and evaluates
+a NixOS system with the [NixOS module](../modules/nixos/README.md)
+(`.#checks.x86_64-linux.nixos-module`: it checks what the module sets up,
+without building or booting the system).
 
 GitHub runs each package's tests too, on every push and pull request
 ([`tests.yml`](../.github/workflows/tests.yml)): the same `nix build`, for
 all packages in one job, so each package's tests run once (a failure's log
-lines start with the package's name). The scenarios don't run there; they play music, and are meant
+lines start with the package's name), and the NixOS module's check. The scenarios don't run there; they play music, and are meant
 to run on real hardware.
 
 ## Layout
@@ -119,7 +122,8 @@ packages/              # one folder per component, each its own package
     tests/
   dj/  events/  librarian/  listening-tracker/  telegram-bot/   # likewise
 modules/
-  home-manager/        # deploys it all
+  nixos/               # the whole setup: the user, NATS, and the home-manager module
+  home-manager/        # deploys it all for a user
 features/              # the whole system, as scenarios
 docs/                  # what no single component owns
 ```
@@ -137,6 +141,8 @@ rebuilds, retests and restarts only it and what depends on it.
   publishing and reading events.
 - [`modules/home-manager/`](../modules/home-manager/README.md) deploys it all; it reads MPD's
   and beets' configuration and doesn't set them.
+- [`modules/nixos/`](../modules/nixos/README.md) is a thin layer over it: it makes the user,
+  sets up NATS, and sets MPD's and beets' defaults for that user.
 
 ## Updating dependencies
 

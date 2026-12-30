@@ -2,12 +2,21 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    # For the NixOS module's check; your system's home-manager is used otherwise.
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs @ {flake-parts, ...}:
     flake-parts.lib.mkFlake {inherit inputs;} {
       flake.homeManagerModules = rec {
         rotation-fm = import ./modules/home-manager/module.nix {inherit (inputs.self) packages;};
+        default = rotation-fm;
+      };
+      flake.nixosModules = rec {
+        rotation-fm = import ./modules/nixos/module.nix {homeManagerModule = inputs.self.homeManagerModules.rotation-fm;};
         default = rotation-fm;
       };
       systems = [
@@ -18,7 +27,9 @@
       ];
       perSystem = {
         config,
+        lib,
         pkgs,
+        system,
         ...
       }: {
         packages = rec {
@@ -37,6 +48,12 @@
           config.packages
           // {
             features = pkgs.callPackage ./features/check.nix {inherit (config.packages) events listening-tracker curator librarian dj telegram-bot;};
+          }
+          // lib.optionalAttrs (system == "x86_64-linux") {
+            nixos-module = pkgs.callPackage ./modules/nixos/check.nix {
+              inherit (inputs.nixpkgs.lib) nixosSystem;
+              modules = [inputs.home-manager.nixosModules.home-manager inputs.self.nixosModules.default];
+            };
           };
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};

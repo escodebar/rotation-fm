@@ -7,12 +7,12 @@ import json
 import logging
 import math
 import os
-import struct
+import re
 import sys
-import zlib
 from pathlib import Path
 
 from rotation_fm.events import Events
+from rotation_fm.telegram_bot import vinyl
 from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
 from telegram.error import BadRequest
 from telegram.ext import (
@@ -459,16 +459,19 @@ async def current_status():
         return None
 
 
-def square(gray=48, size=320):
-    """A plain PNG square: the player's picture when there is no cover."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + bytes([gray]) * 3 * size for _ in range(size))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+def simple(playlist):
+    return re.sub(r"[^a-z0-9]+", "", playlist.lower())
 
 
-NO_COVER = square()
+def on_the_record(status, started=None):
+    """What the record shows when the album has no cover, or nothing plays:
+    ("record", album, band, where it comes from, the Top list it is in)."""
+    if not status or not status["album"]:
+        return ("record", None, None, vinyl.TAGLINE, None)
+    held = {simple(p): p for p in status.get("playlists") or []}
+    where = held.get(simple(started), vinyl.TAGLINE) if started else vinyl.TAGLINE
+    top = next((t for t in vinyl.TOPS if simple(t) in held), None)
+    return ("record", status["album"]["album"], status["album"]["artist"], where, top)
 
 
 async def cover_image():
@@ -492,15 +495,24 @@ class Players:
         # chat id -> {"message": id, "showing": the player (not browsing),
         #             "note": what dj said last, "cover": the album whose cover it shows}
         self.messages = {}
-        self.uploaded = {}  # album -> Telegram's file id for its cover (or the square)
+        self.uploaded = {}  # what a picture shows (see picture) -> Telegram's file id for it
+        self.coverless = set()  # albums dj has no cover of
+        self.started = None  # the playlist last started from the bot
         self.drawing = {}  # chat id -> lock: one redraw at a time
 
     async def picture(self):
-        """(album, photo): the cover for what plays, as a file id once uploaded."""
+        """(what it shows, photo): the cover of the album playing (what it
+        shows: the album's name), else a record (see on_the_record); a file
+        id once uploaded."""
         album = name(self.status["album"]) if self.status and self.status["album"] else None
-        if album in self.uploaded:
-            return album, self.uploaded[album]
-        return album, (await cover_image() if album else None) or NO_COVER
+        if album and album not in self.coverless:
+            if album in self.uploaded:
+                return album, self.uploaded[album]
+            if image := await cover_image():
+                return album, image
+            self.coverless.add(album)
+        shown = on_the_record(self.status, self.started)
+        return shown, self.uploaded.get(shown) or vinyl.png(*shown[1:])
 
     def remember(self, album, message):
         if message is not True and message.photo:
@@ -523,11 +535,11 @@ class Players:
 
     async def redraw(self, bot, chat_id):
         player = self.messages[chat_id]
+        status = self.status
         album, photo = await self.picture()
-        text = player_text(self.status, player["note"])  # the latest, after waiting
-        if album != (name(self.status["album"]) if self.status and self.status["album"] else None):
+        if self.status is not status:
             album, photo = await self.picture()  # the music moved on meanwhile
-            text = player_text(self.status, player["note"])
+        text = player_text(self.status, player["note"])  # the latest, after waiting
         if album == player["cover"]:
             await edit(bot, chat_id, player["message"], text, player_buttons(self.status, self.levels))
             return
@@ -699,6 +711,7 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif action in ("pplay", "pshuffle"):
         players.status = None
         note = await act(update, context, action[1:], "play", argument, *(["--shuffle"] if action == "pshuffle" else []))
+        players.started = argument  # the record's label names it, while its albums play
         await players.show(context.bot, chat_id, message_id, note)
     elif action == "order":
         by, _, page = argument.partition(":")

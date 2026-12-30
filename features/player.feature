@@ -113,10 +113,19 @@ Feature: The player in Telegram
     Then the player shows the cover of "Summer 08"
 
   @monthly
-  Scenario: Without a cover the player shows a plain square
+  Scenario: Without a cover the player shows a record with the album's name
     Given I queue "The English Riviera"
     When I open the player
-    Then the player shows no cover
+    Then the player shows a black record of "The English Riviera" by Metronomy, "what you really listen to"
+
+  Scenario: An album of the Top 10 without a cover is a gold record, labelled with the playlist
+    Given I heard "The English Riviera" from start to end 1 time, 10 days ago
+    When I open the player
+    And I press "📚 Library"
+    And I press "📋 Playlists"
+    And I press "Top 10"
+    And I press "▶ Play"
+    Then the player shows a gold record of "The English Riviera" by Metronomy, "Top 10"
 
   @monthly
   Scenario: The cover stays while browsing

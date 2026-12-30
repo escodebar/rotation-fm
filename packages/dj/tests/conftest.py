@@ -53,11 +53,13 @@ def mpd_server(tmp_path_factory):
     music = root / "music"
     for album, (artist, tracks) in ALBUMS.items():
         make_album(music, artist, album, tracks)
+    (root / "playlists").mkdir()
     port = free_port()
     config = root / "mpd.conf"
     config.write_text(f"""
 music_directory "{music}"
 db_file "{root / 'database'}"
+playlist_directory "{root / 'playlists'}"
 bind_to_address "127.0.0.1"
 port "{port}"
 zeroconf_enabled "no"
@@ -112,6 +114,8 @@ def client(mpd_server):
     yield client
     client.stop()
     client.clear()
+    for playlist in client.listplaylists():
+        client.rm(playlist["playlist"])
     client.disconnect()
 
 

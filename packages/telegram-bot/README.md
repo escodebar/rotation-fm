@@ -77,9 +77,30 @@ own steps when it has eight of them.
 The player updates itself when the album changes, or when the music is
 paused, resumed or stopped (not on every track). The cover comes from MPD
 (`dj cover`): a cover image in the album's folder, or one embedded in its
-files. When there is none, or nothing plays, the player shows a plain square.
-beets' `fetchart` plugin puts a `cover.jpg` in each album's folder as it
-imports; `beet fetchart` does it for albums imported before. Everyone has their
+files. beets' `fetchart` plugin puts a `cover.jpg` in each album's folder as it
+imports; `beet fetchart` does it for albums imported before.
+
+When the album has no cover, or nothing plays, the player shows a record. Its
+label says "Rotation FM" around the top, and around the bottom where the
+music comes from:
+
+| What plays | On the label |
+|---|---|
+| Nothing | Rotation FM · *what you really listen to* |
+| An album from a playlist | Rotation FM · the album, the band · the playlist |
+| An album on its own | Rotation FM · the album, the band · *what you really listen to* |
+
+The album's title is above the hole, the band below it; a long title gets
+smaller, up to three lines, and is cut short with "…" beyond. "From a
+playlist" means the playlist last started with ▶ Play or 🔀 Shuffle, while the
+album playing is in it (as the curator last wrote it). Music started
+elsewhere, or before the bot restarted, is "on its own".
+
+The record is black, unless the album is in one of the Top lists: gold for the
+Top 10, red for the Top 50, blue for the Top 250 (the highest one it is in).
+The label is cream on all of them. `dj status --json` says which playlists hold
+the album playing. The bot draws the record itself, with the Inter font; nothing
+leaves the machine. Everyone has their
 own player; `/player` again moves it to the bottom of the chat. After the bot
 restarts, `/player` brings it back.
 

@@ -48,7 +48,10 @@ dj playlists                # list the playlists
   With `--follow` it keeps running and prints again whenever the album or the
   state changes (not on every track). `status --json` also has the track
   playing (title, number, file, MusicBrainz id); `--follow` doesn't print
-  again for a new track, so the one it printed last may be out of date.
+  again for a new track, so the one it printed last may be out of date. It
+  also lists the playlists that hold the album playing (`"playlists": ["Top
+  10", "Keepers"]`), as the curator last wrote them: `status` doesn't
+  regenerate them.
 - `cover` writes the cover of the album playing (or paused) to its output, as
   it is stored: an image in the album's folder (`cover.jpg`, `cover.png`, ...)
   first, else one embedded in the track. Without a cover or nothing playing,

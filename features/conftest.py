@@ -267,11 +267,15 @@ def shows_cover(system, album):
     wait_for(lambda: player_photo(system) == COVERS[album], f"the player to show the cover of {album}")
 
 
-@then("the player shows no cover")
-def shows_no_cover(system):
+RECORDS = {"black": None, "gold": "Top 10", "red": "Top 50", "blue": "Top 250"}
+
+
+@then(parsers.re(r'the player shows a (?P<color>\w+) record of "(?P<album>[^"]+)" by (?P<artist>.+), "(?P<where>[^"]+)"$'))
+def shows_record(system, color, album, artist, where):
+    from rotation_fm.telegram_bot import vinyl  # what the bot draws, for that label
     from system import wait_for
-    wait_for(lambda: player_photo(system) is not None, "the player to show a picture")
-    assert player_photo(system) not in COVERS.values()
+    expected = vinyl.png(album, artist, where, RECORDS[color])
+    wait_for(lambda: player_photo(system) == expected, f"the player to show a {color} record of {album}, {where}")
 
 
 @then(parsers.re(r'the bot offers (?P<offered>.+), not "(?P<gone>[^"]+)"$'))

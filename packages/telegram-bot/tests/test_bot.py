@@ -458,19 +458,90 @@ def test_an_empty_playlist_cannot_be_played():
 # --- The cover ------------------------------------------------------------------
 
 import struct  # noqa: E402
-import zlib  # noqa: E402
 
-from rotation_fm.telegram_bot import NO_COVER, Players  # noqa: E402
+from rotation_fm.telegram_bot import Players, on_the_record, vinyl  # noqa: E402
+
+LOVE_LETTERS = {"artist": "Metronomy", "album": "Love Letters"}
 
 
-def test_the_plain_square_is_a_real_png():
-    assert NO_COVER[:8] == b"\x89PNG\r\n\x1a\n"
-    width, height = struct.unpack(">II", NO_COVER[16:24])
-    data_length = struct.unpack(">I", NO_COVER[33:37])[0]
-    pixels = zlib.decompress(NO_COVER[41:41 + data_length])
+def playing(*playlists):
+    return {"state": "play", "album": LOVE_LETTERS, "next": None, "playlists": list(playlists)}
 
-    assert (width, height) == (320, 320)
-    assert len(pixels) == height * (1 + 3 * width)  # a filter byte, then RGB per row
+
+def test_nothing_playing_is_a_black_record_of_what_you_really_listen_to():
+    assert on_the_record(None) == ("record", None, None, "what you really listen to", None)
+    assert on_the_record({"state": "stop", "album": None, "next": None, "playlists": []}, "Keepers") == (
+        "record", None, None, "what you really listen to", None)
+
+
+def test_the_label_names_the_playlist_started_while_its_album_plays():
+    assert on_the_record(playing("Keepers"), "keepers") == (
+        "record", "Love Letters", "Metronomy", "Keepers", None)
+
+
+def test_an_album_not_in_the_playlist_started_plays_on_its_own():
+    assert on_the_record(playing("Keepers"), "Second Chance")[3] == "what you really listen to"
+    assert on_the_record(playing("Keepers"))[3] == "what you really listen to"
+
+
+def test_an_album_of_the_top_lists_gets_the_color_of_the_highest():
+    assert on_the_record(playing("Keepers", "Top 250", "Top 50"))[4] == "Top 50"
+    assert on_the_record(playing("Top 250"), "Top 250") == ("record", "Love Letters", "Metronomy", "Top 250", "Top 250")
+
+
+def texts(svg):
+    import re
+    return re.findall(r">([^<>]+)</text(?:Path)?>", svg)
+
+
+def test_the_record_s_label():
+    svg = vinyl.svg("Love Letters", "Metronomy", "Keepers")
+
+    assert texts(svg) == ["ROTATION FM", "KEEPERS", "Love", "Letters", "Metronomy"]
+    assert 'fill="#111111"' in svg  # black: in no Top list
+
+
+def test_a_top_10_record_is_gold():
+    assert 'fill="#d4a017"' in vinyl.svg("Love Letters", "Metronomy", top="Top 10")
+
+
+def test_a_long_title_gets_three_lines_at_most_cut_short():
+    shown = texts(vinyl.svg("Hymns for the Exiled and the Unwilling Departed of the Long Grey Winter", "Metronomy"))
+
+    title = shown[2:-1]
+    assert len(title) == 3 and title[-1].endswith(" …")
+
+
+def test_names_are_escaped_on_the_label():
+    assert "Simon &amp; Garfunkel" in vinyl.svg("Bookends", "Simon & Garfunkel")
+
+
+def test_the_record_is_a_png_telegram_can_show():
+    image = vinyl.png("Love Letters", "Metronomy")
+
+    assert image[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", image[16:24]) == (640, 640)
+
+
+def test_without_a_cover_the_player_shows_the_record_and_asks_dj_once(monkeypatch):
+    asked = []
+
+    async def cover_image():
+        asked.append(1)
+        return None
+
+    monkeypatch.setattr(bot_module, "cover_image", cover_image)
+    monkeypatch.setattr(vinyl, "png", lambda *label: ("png",) + label)
+    players = Players()
+    players.status = playing("Top 10")
+    players.started = "Top 10"
+
+    shown, photo = run(players.picture())
+    assert shown == ("record", "Love Letters", "Metronomy", "Top 10", "Top 10")
+    assert photo == ("png", "Love Letters", "Metronomy", "Top 10", "Top 10")
+    players.remember(shown, SimpleNamespace(photo=[SimpleNamespace(file_id="AgAD2")]))
+    assert run(players.picture()) == (shown, "AgAD2")
+    assert len(asked) == 1
 
 
 def test_a_cover_is_uploaded_once(monkeypatch):

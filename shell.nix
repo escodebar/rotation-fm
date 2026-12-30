@@ -6,6 +6,7 @@
     ps.nats-py # events: reading the stream
     ps.bcrypt # events' tests: a NATS with a password
     ps.python-telegram-bot # telegram-bot
+    ps.cairosvg # telegram-bot: the record without a cover
     ps.pytest
     ps.pytest-bdd # features/: the whole system, in Gherkin
   ]);
@@ -29,6 +30,7 @@ in
       pkgs.flac # the tests make tiny albums with it; the librarian checks FLAC files
       pkgs.ffmpeg-headless # the librarian checks other formats
     ];
+    FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.inter];}; # the record's lettering
     shellHook = ''
       root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
       export PYTHONPATH="$(printf "%s:" "$root"/packages/*)${PYTHONPATH:-}"

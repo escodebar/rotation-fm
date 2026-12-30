@@ -163,12 +163,19 @@ def status(client):
     volume = volume_of(mpd_status)
     end = current_album_end(client, state)  # the same state: music may start meanwhile
     if end is None:
-        return {"state": "stop", "album": None, "next": None, "volume": volume, "track": None}
+        return {"state": "stop", "album": None, "next": None, "volume": volume, "track": None, "playlists": []}
     queue = client.playlistinfo()
     song = client.currentsong()
     return {"state": state, "album": described(song),
             "next": described(queue[end]) if end < len(queue) else None, "volume": volume,
-            "track": track_of(song)}
+            "track": track_of(song), "playlists": holding(client, song)}
+
+
+def holding(client, song):
+    """The playlists that hold the song's album, as the curator last wrote them."""
+    album = album_of(song)
+    return sorted(p["playlist"] for p in client.listplaylists()
+                  if any(album_of(s) == album for s in client.listplaylistinfo(p["playlist"])))
 
 
 def track_of(song):

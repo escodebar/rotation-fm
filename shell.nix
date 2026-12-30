@@ -6,7 +6,8 @@
     ps.nats-py # events: reading the stream
     ps.bcrypt # events' tests: a NATS with a password
     ps.python-telegram-bot # telegram-bot
-    ps.cairosvg # telegram-bot: the record without a cover
+    ps.cairosvg # telegram-bot: the records
+    ps.pillow # telegram-bot: the profile picture, a JPG
     ps.pytest
     ps.pytest-bdd # features/: the whole system, in Gherkin
   ]);

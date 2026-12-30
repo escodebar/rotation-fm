@@ -23,7 +23,7 @@ python3Packages.buildPythonApplication {
   };
 
   build-system = [python3Packages.hatchling];
-  dependencies = [python3Packages.python-telegram-bot python3Packages.cairosvg events];
+  dependencies = [python3Packages.python-telegram-bot python3Packages.cairosvg python3Packages.pillow events];
 
   # The music goes through dj, the library through the librarian; the
   # numbers come from the curator.

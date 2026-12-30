@@ -100,7 +100,15 @@ The record is black, unless the album is in one of the Top lists: gold for the
 Top 10, red for the Top 50, blue for the Top 250 (the highest one it is in).
 The label is cream on all of them. `dj status --json` says which playlists hold
 the album playing. The bot draws the record itself, with the Inter font; nothing
-leaves the machine. Everyone has their
+leaves the machine.
+
+The bot's profile picture is a record too, of the playlist last started with ▶
+Play or 🔀 Shuffle: its name on the label, "what you really listen to" around
+the bottom; gold, red or blue for the Top 10, 50 or 250, black for the
+others. It changes only when another playlist starts, and is the same for
+everyone who talks to the bot. Until a playlist starts, it stays what it was
+(after a restart too); when Telegram refuses the change, the bot says so in
+its log and plays on. Everyone has their
 own player; `/player` again moves it to the bottom of the chat. After the bot
 restarts, `/player` brings it back.
 

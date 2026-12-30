@@ -267,6 +267,15 @@ def shows_cover(system, album):
     wait_for(lambda: player_photo(system) == COVERS[album], f"the player to show the cover of {album}")
 
 
+@then(parsers.parse('the bot\'s profile picture is a {color} record of "{playlist}"'))
+def profile_picture(system, color, playlist):
+    from rotation_fm.telegram_bot import vinyl
+    from system import wait_for
+    expected = vinyl.jpg(playlist, top=RECORDS[color])
+    wait_for(lambda: system.telegram.photos.get(system.telegram.profile_photo) == expected,
+             f"the bot's profile picture to be a {color} record of {playlist}")
+
+
 RECORDS = {"black": None, "gold": "Top 10", "red": "Top 50", "blue": "Top 250"}
 
 

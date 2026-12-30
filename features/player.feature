@@ -126,6 +126,7 @@ Feature: The player in Telegram
     And I press "Top 10"
     And I press "▶ Play"
     Then the player shows a gold record of "The English Riviera" by Metronomy, "Top 10"
+    And the bot's profile picture is a gold record of "Top 10"
 
   @monthly
   Scenario: The cover stays while browsing

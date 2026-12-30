@@ -305,6 +305,7 @@ class FakeTelegram:
         self.updates = []
         self.messages = {}  # message id -> {"chat", "text" (or caption), "photo", "buttons", "offered"}
         self.photos = {}  # file id -> the image's bytes
+        self.profile_photo = None  # the bot's profile picture: a file id
         self.next_id = 1
         self.lock = threading.Lock()
         fake = self
@@ -350,9 +351,10 @@ class FakeTelegram:
                 except ValueError:
                     pass
             params.update(files)
-            media = params.get("media")
-            if isinstance(media, dict) and str(media.get("media", "")).startswith("attach://"):
-                media["media"] = files[media["media"][len("attach://"):]]
+            for field, key in (("media", "media"), ("photo", "photo")):  # a photo message, a profile picture
+                attached = params.get(field)
+                if isinstance(attached, dict) and str(attached.get(key, "")).startswith("attach://"):
+                    attached[key] = files[attached[key][len("attach://"):]]
             return params
         params = {}
         for key, values in parse_qs(body.decode()).items():
@@ -417,6 +419,9 @@ class FakeTelegram:
                 message["buttons"] = buttons
                 message["offered"] = message["offered"] + buttons
             return self.message_object(message_id)
+        if method == "setMyProfilePhoto":
+            self.profile_photo = params["photo"]["photo"]
+            return True
         if method == "deleteMessage":
             with self.lock:
                 self.messages.pop(int(params["message_id"]), None)

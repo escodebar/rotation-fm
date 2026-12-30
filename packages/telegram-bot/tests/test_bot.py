@@ -561,6 +561,45 @@ def test_a_cover_is_uploaded_once(monkeypatch):
     assert len(asked) == 1
 
 
+class Profile:
+    """Stands in for Telegram: records the profile pictures set, or refuses."""
+
+    def __init__(self, refuse=False):
+        self.set, self.refuse = [], refuse
+
+    async def set_my_profile_photo(self, photo):
+        from telegram.error import BadRequest
+        if self.refuse:
+            raise BadRequest("Too many requests")
+        self.set.append(photo.photo.input_file_content)
+
+
+def test_the_profile_picture_is_the_record_of_the_playlist_started(monkeypatch):
+    monkeypatch.setattr(vinyl, "jpg", lambda *label, **more: repr((label, more)).encode())
+    players, bot = Players(), Profile()
+
+    run(players.profile(bot, "Top 10"))
+    run(players.profile(bot, "top-10"))  # the same playlist: no change
+    run(players.profile(bot, "Keepers"))
+
+    assert bot.set == [b"(('Top 10',), {'top': 'Top 10'})", b"(('Keepers',), {'top': None})"]
+
+
+def test_a_refused_profile_picture_is_tried_again_with_the_next_playlist(monkeypatch, caplog):
+    monkeypatch.setattr(vinyl, "jpg", lambda *label, **more: b"jpg")
+    players = Players()
+
+    run(players.profile(Profile(refuse=True), "Keepers"))
+    assert "could not change the profile picture" in caplog.text
+    bot = Profile()
+    run(players.profile(bot, "Keepers"))
+    assert bot.set == [b"jpg"]
+
+
+def test_the_profile_picture_is_a_jpg():
+    assert vinyl.jpg("Keepers")[:3] == b"\xff\xd8\xff"
+
+
 from rotation_fm.telegram_bot import album_view, check_result  # noqa: E402
 
 

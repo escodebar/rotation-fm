@@ -7,8 +7,10 @@ PNG with cairosvg (and the Inter font, found through fontconfig).
 """
 
 import html
+import io
 
 import cairosvg
+from PIL import Image
 
 SIZE, C = 640, 320  # the picture's size, its center
 LABEL = 132  # the label's radius
@@ -128,3 +130,10 @@ def svg(album=None, artist=None, where=TAGLINE, top=None):
 def png(album=None, artist=None, where=TAGLINE, top=None):
     """The record as a PNG, for Telegram."""
     return cairosvg.svg2png(bytestring=svg(album, artist, where, top).encode())
+
+
+def jpg(album=None, artist=None, where=TAGLINE, top=None):
+    """The record as a JPG: what Telegram takes for a profile picture."""
+    picture = io.BytesIO()
+    Image.open(io.BytesIO(png(album, artist, where, top))).convert("RGB").save(picture, "JPEG", quality=90)
+    return picture.getvalue()

@@ -13,8 +13,8 @@ from pathlib import Path
 
 from rotation_fm.events import Events
 from rotation_fm.telegram_bot import vinyl
-from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
-from telegram.error import BadRequest
+from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputProfilePhotoStatic, Update
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
@@ -498,6 +498,7 @@ class Players:
         self.uploaded = {}  # what a picture shows (see picture) -> Telegram's file id for it
         self.coverless = set()  # albums dj has no cover of
         self.started = None  # the playlist last started from the bot
+        self.profiled = None  # the playlist the bot's profile picture shows
         self.drawing = {}  # chat id -> lock: one redraw at a time
 
     async def picture(self):
@@ -513,6 +514,18 @@ class Players:
             self.coverless.add(album)
         shown = on_the_record(self.status, self.started)
         return shown, self.uploaded.get(shown) or vinyl.png(*shown[1:])
+
+    async def profile(self, bot, playlist):
+        """The bot's profile picture: the record of the playlist last started."""
+        if simple(playlist) == simple(self.profiled or ""):
+            return
+        top = next((t for t in vinyl.TOPS if simple(t) == simple(playlist)), None)
+        try:
+            await bot.set_my_profile_photo(InputProfilePhotoStatic(vinyl.jpg(playlist, top=top)))
+        except TelegramError as error:
+            log.warning("could not change the profile picture: %s", error)
+            return
+        self.profiled = playlist
 
     def remember(self, album, message):
         if message is not True and message.photo:
@@ -712,6 +725,8 @@ async def player_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         players.status = None
         note = await act(update, context, action[1:], "play", argument, *(["--shuffle"] if action == "pshuffle" else []))
         players.started = argument  # the record's label names it, while its albums play
+        if any(line.startswith("Playing ") for line in note.splitlines()):  # not when it was empty
+            await players.profile(context.bot, argument)
         await players.show(context.bot, chat_id, message_id, note)
     elif action == "order":
         by, _, page = argument.partition(":")

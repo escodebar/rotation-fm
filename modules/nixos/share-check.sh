@@ -38,10 +38,11 @@ unprivileged "$local_conf" local
 unprivileged "$elsewhere_conf" elsewhere
 mkdir -p "$work/incoming"
 
+# Twice: the share starts again after the password changed.
+printf 'the old password' > "$work/password"
+"$password_script" "$me" "$work/password" -s "$work/local.conf"
 printf 'the password' > "$work/password"
-# As root, like the module runs it: smbpasswd adds users only as root. In a
-# user namespace, where this build's user is root.
-unshare --map-root-user "$password_script" "$me" "$work/password" -c "$work/local.conf"
+"$password_script" "$me" "$work/password" -s "$work/local.conf"
 
 # smbd in its own process group: stopping, it signals its whole group. Its
 # port opens before it can serve: it says when it's ready (debug level 2).
@@ -82,6 +83,10 @@ check "a wrong password is refused"
 refused() { ! "$@" > "$work/out" 2>&1; }
 says() { grep -q "$1" "$work/out" || { cat "$work/out"; echo "expected $1"; false; }; }
 refused client -U "$me%not the password" -c ls
+says NT_STATUS_LOGON_FAILURE
+
+check "the old password is refused, once changed"
+refused client -U "$me%the old password" -c ls
 says NT_STATUS_LOGON_FAILURE
 
 check "guests get neither the share nor the list of shares"

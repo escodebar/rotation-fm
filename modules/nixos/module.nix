@@ -11,13 +11,16 @@
   home = config.users.users.${cfg.user}.home;
 
   # The share's password, into Samba's own database: rotation-fm-share-password
-  # <user> <file> [smbpasswd's options]. Not a login password.
+  # <user> <file> [pdbedit's options]. Not a login password. At every start: the
+  # user goes and comes back with the file's password (pdbedit doesn't change one).
   sharePassword = pkgs.writeShellScript "rotation-fm-share-password" ''
     set -eu
     user=$1 file=$2
     shift 2
     password=$(cat "$file")
-    printf '%s\n%s\n' "$password" "$password" | ${config.services.samba.package}/bin/smbpasswd "$@" -s -a "$user" >/dev/null
+    pdbedit=${config.services.samba.package}/bin/pdbedit
+    "$pdbedit" "$@" -x -u "$user" >/dev/null 2>&1 || true
+    printf '%s\n%s\n' "$password" "$password" | "$pdbedit" "$@" -a -t -u "$user" >/dev/null
   '';
 in {
   options.services.rotation-fm = {

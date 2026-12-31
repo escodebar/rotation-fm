@@ -90,7 +90,9 @@ def count_plays_and_skips(albums, lookup, events):
     starting the same album over are not skips.
     """
     album_id, position, dirty = None, 0, False
-    for event in events:
+    # At the same moment, a track ends before the next one starts: the
+    # tracker records both in one update, the stream may hold them reversed.
+    for event in sorted(events, key=lambda e: (e["time"], e["type"] == "started")):
         album, item = lookup.get(event.get("musicbrainz_trackid") or "") or lookup.get(
             event["file"], (None, None)
         )

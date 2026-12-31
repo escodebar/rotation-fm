@@ -47,7 +47,7 @@ library.
 
 From the [AirPlay tracker](../packages/airplay-tracker/README.md), when the
 machine is an [AirPlay speaker](airplay.md): `via` `airplay`, `who`
-`airplay:<device id>` and `who_name` the phone's name. The details are what
+`airplay:<DACP id>`, without a name (AirPlay 1 sends none). The details are what
 the app sent (`title`, `artist`, `album`, `genre`), not a file. The curator
 doesn't read them.
 

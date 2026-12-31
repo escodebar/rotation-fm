@@ -35,6 +35,11 @@ flowchart LR
   into the one stream like everything else.
 - It is AirPlay 1: lossless, and every Apple device plays to it. The phone
   can't control MPD's music, and the machine can't control the phone's.
+- Song information comes from the app playing: an iPhone's music apps send
+  title, artist and album. A Mac sending all its sound to the speaker (its
+  sound output set to Rotation FM) sends none, so nothing is recorded.
+- To play MPD's music again, the phone or Mac stops playing to the speaker
+  (or picks another output): until then AirPlay holds the sound card.
 
 ## Setting it up
 

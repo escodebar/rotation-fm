@@ -20,6 +20,7 @@ flowchart TB
         terminal["🖥 terminal<br/>dj, librarian, curator"]
         clients["MPD clients<br/>mpc, ncmpcpp, phone apps"]
         finder["💻 file manager<br/>Finder, Explorer"]
+        airplay["📱 AirPlay<br/>iPhone, Mac"]
     end
 
     telegram(["Telegram Bot API"])
@@ -38,6 +39,7 @@ flowchart TB
         nats[("NATS JetStream<br/>stream ROTATION_FM")]
         card["sound card<br/>(ALSA)"]
         samba["Samba<br/>(the share, optional)"]
+        sps["shairport-sync<br/>(AirPlay, optional)"]
     end
 
     subgraph library["The library"]
@@ -59,6 +61,11 @@ flowchart TB
     clients -- "MPD protocol" --> mpd
     finder -- "SMB: drops albums" --> samba
     samba -- "writes into" --> incoming
+    airplay -- "AirPlay" --> sps
+    sps -- plays --> card
+    sps -- "pauses" --> mpd
+    sps -- "what's playing<br/>(MQTT, airplay/…)" --> nats
+    tracker -. "listens (airplay.>)" .-> nats
 
     dj -- "queue, play, skip, volume" --> mpd
     dj -- "runs: regenerate a playlist" --> curator
@@ -110,12 +117,13 @@ tracker's events. The rest is there for later analysis. See
 | Part              | MPD                    | Library (music, beets) | Incoming | Playlists | NATS                   | Telegram | Its own files |
 |-------------------|------------------------|------------------------|----------|-----------|------------------------|----------|---------------|
 | MPD               | —                      | reads the music        | —        | reads     | —                      | —        | its database and state |
-| listening-tracker | follows                | —                      | —        | —         | publishes              | —        | unsent events |
+| listening-tracker | follows                | —                      | —        | —         | publishes; listens to `airplay.>` | — | unsent events |
 | dj                | controls               | —                      | —        | — (MPD loads them) | publishes     | —        | unsent events |
 | curator           | —                      | reads beets            | —        | writes    | reads, publishes       | —        | unsent events |
 | librarian         | tells it to rescan     | **changes** (through beets) | reads (moves with `=move`) | — | publishes | —   | pending albums, unsent events |
 | telegram-bot      | through dj             | through the librarian  | —        | —         | publishes              | polls    | guests, unsent events |
 | rotation-fm-events| —                      | —                      | —        | —         | makes the stream       | —        | —             |
+| shairport-sync    | pauses it              | —                      | —        | —         | publishes `airplay.>`, not kept | — | —         |
 
 "Its own files" are under `~/.local/share/rotation-fm/<app>` (each app's
 `*_STATE` variable): unsent events wait there while NATS is away, and are sent
@@ -124,7 +132,8 @@ what.
 
 Secrets come from files (sops-nix), never from the Nix store: the bot reads
 its token and its admins; every app reads the NATS password
-(`ROTATION_FM_EVENTS_PASSWORD_FILE`).
+(`ROTATION_FM_EVENTS_PASSWORD_FILE`); shairport-sync's configuration gets it
+from a sops-nix template.
 
 ## One action, end to end
 

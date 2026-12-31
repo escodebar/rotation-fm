@@ -43,6 +43,20 @@ library.
 | `volume`    | the volume changed, by anyone          | `from`, `to` (percent)          |
 | `lost MPD`, `found MPD` | MPD went away, came back (also at start) | between them nothing was recorded |
 
+### AirPlay
+
+Also from the listening tracker, when the machine is an
+[AirPlay speaker](airplay.md): `via` `airplay`, `who` the phone's name. The
+details are what the app sent (`title`, `artist`, `album`, `genre`), not a
+file. The curator counts only `via` `mpd`.
+
+| Kind     | When                                 | Also                               |
+|----------|--------------------------------------|------------------------------------|
+| `start`  | a song starts playing                |                                    |
+| `end`    | a song stops playing, ended or skipped | `listened` (seconds); `reason`: `another song`, `stopped` |
+| `pause`  | paused                               |                                    |
+| `resume` | playing again                        | `paused` (seconds)                 |
+
 ## What people asked for
 
 From [dj](../packages/dj/README.md#what-it-records), whoever runs it: the terminal, or
@@ -97,6 +111,7 @@ in the comparison. Matching them up is the analysis's job.
 
 ## Privacy
 
-Events hold Telegram ids and names, and who listened to what, when. They stay
+Events hold Telegram ids and names, phones' names, and who listened to what,
+when. They stay
 on the machine: NATS listens on `127.0.0.1` only, with a password, and the
 unsent events wait in folders only Rotation FM's user can read.

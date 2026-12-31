@@ -30,14 +30,17 @@ options and flake outputs, service names); in Python it's `rotation_fm`.
 
 `docs/` holds the overall documentation: `setup.md`, `architecture.md`
 (who accesses what; update its diagrams when the parts change),
-`development.md`, `operations.md` and `events.md` (every event in one
-place; update it with a component's events).
+`development.md`, `operations.md`, `events.md` (every event in one
+place; update it with a component's events), `mpd.md` and `airplay.md`.
 
 The architecture is provided by folder structure. Each folder is self-documenting.
 
 Decisions so far:
 
-- Playback is recorded at the server (MPD), never in a client.
+- Playback is recorded at the server (MPD; shairport-sync for AirPlay),
+  never in a client. Only Rotation FM's applications publish events:
+  shairport-sync publishes what it hears to NATS outside the stream, and the
+  listening tracker records it.
 - The listening tracker publishes raw track events; album plays and skips
   are derived when the curator reads them, from the definitions in
   `packages/curator/README.md`.

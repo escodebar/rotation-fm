@@ -71,6 +71,7 @@ command line, the [Telegram bot](packages/telegram-bot/README.md) from your phon
 | Folder                                     | What it is                                       |
 |--------------------------------------------|--------------------------------------------------|
 | [MPD](docs/mpd.md)                         | the music server, and how it's set up            |
+| [AirPlay](docs/airplay.md)                 | playing from an iPhone or Mac, and recording it  |
 | [listening-tracker](packages/listening-tracker/README.md) | follows MPD, publishes what was played      |
 | [events](packages/events/README.md)                 | publishing to NATS and reading the stream back   |
 | [curator](packages/curator/README.md)               | makes the playlists, and defines them            |

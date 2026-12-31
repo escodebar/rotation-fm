@@ -9,7 +9,8 @@ library, and offers the generated playlists to every client.
 - **Playback:** every client (`mpc`, ncmpcpp, phone apps, [dj](../packages/dj/README.md),
   the [Telegram bot](../packages/telegram-bot/README.md)) only remote-controls MPD, so
   the [listening tracker](../packages/listening-tracker/README.md), following MPD,
-  records everything, whichever client is used.
+  records everything, whichever client is used. [AirPlay](airplay.md)
+  plays past MPD, to the same sound card, and is recorded too.
 - **Playlists:** the [curator](../packages/curator/README.md)
   writes `.m3u` files into MPD's `playlist_directory`, so they appear in every
   client.

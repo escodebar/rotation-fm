@@ -38,6 +38,7 @@ started at boot. See [architecture](architecture.md) for how the parts fit.
    | `rotation-fm/nats-password`   | publishing and reading the events     |
    | `rotation-fm/telegram-token`  | the bot, from @BotFather              |
    | `rotation-fm/telegram-users`  | the bot's admins: Telegram user ids   |
+   | `rotation-fm/share-password`  | the [share](../modules/nixos/README.md#the-share), if you turn it on (read by root) |
 
    They're read from files at run time; none ends up in the Nix store.
 

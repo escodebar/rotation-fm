@@ -19,6 +19,7 @@ flowchart TB
         phone["📱 Telegram app"]
         terminal["🖥 terminal<br/>dj, librarian, curator"]
         clients["MPD clients<br/>mpc, ncmpcpp, phone apps"]
+        finder["💻 file manager<br/>Finder, Explorer"]
     end
 
     telegram(["Telegram Bot API"])
@@ -36,6 +37,7 @@ flowchart TB
         mpd["MPD"]
         nats[("NATS JetStream<br/>stream ROTATION_FM")]
         card["sound card<br/>(ALSA)"]
+        samba["Samba<br/>(the share, optional)"]
     end
 
     subgraph library["The library"]
@@ -55,6 +57,8 @@ flowchart TB
     terminal --> librarian
     terminal --> curator
     clients -- "MPD protocol" --> mpd
+    finder -- "SMB: drops albums" --> samba
+    samba -- "writes into" --> incoming
 
     dj -- "queue, play, skip, volume" --> mpd
     dj -- "runs: regenerate a playlist" --> curator

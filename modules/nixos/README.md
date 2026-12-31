@@ -81,12 +81,49 @@ device, which mixer), NATS's password, and checking that it runs.
     plugins, and MPD's rescan after imports;
   - the home-manager module, with the incoming folders, NATS's user and
     password, and the bot.
+- **The share**, if turned on: Samba, offering its incoming folder (see
+  [the share](#the-share)).
 
   Anything else goes in `home-manager.users.rotation-fm` as usual. Plugins
   added there join beets' (`lib.mkForce` replaces them); the other settings
   above can be overridden there (`lib.mkForce` for MPD's).
 
-## Options
+## The share
+
+New albums can also come over the network: turn on the share, and the
+machine offers an incoming folder of its own as a Samba (SMB) share, which
+macOS, Windows and Linux reach from their file managers.
+
+```nix
+services.rotation-fm.share = {
+  enable = true;
+  passwordFile = config.sops.secrets."rotation-fm/share-password".path;
+};
+sops.secrets."rotation-fm/share-password" = {}; # read by root, at start
+```
+
+On the Mac: Finder → Go → Connect to Server, `smb://<host>/incoming`, log in
+as `rotation-fm` with the password (the keychain can keep it). Drag albums in,
+one folder per album, then 📥 Import in Telegram (or `librarian import`).
+
+- **Its own folder**, `share.path` (by default `/var/lib/rotation-fm/incoming`),
+  added to the incoming folders with `move = true`: whatever arrives belongs to
+  `rotation-fm`, so imported albums move into the library and the folder
+  empties itself; albums waiting for a decision stay in it. Put it on the same
+  disk as the music to make the move instant.
+- **One login**, `rotation-fm`, with the password from `share.passwordFile`.
+  It is Samba's own password, entered into Samba's database when the share
+  starts: it doesn't let anyone log in to the machine. Changing the file and
+  restarting `samba-smbd` changes it.
+- **Only the local network**: addresses in the private ranges (`share.allow`),
+  SMB 3 or newer, no guests. `share.openFirewall` (on by default) opens its
+  port (445) when NixOS's firewall is on.
+- **Mac-friendly**: Finder's hidden files (`.DS_Store`, `._*`) stay out of
+  the folder. With avahi running (`services.avahi.enable`), the machine shows
+  up in Finder's sidebar.
+- **Nothing is recorded** about what arrives: the librarian's events say what
+  was imported, from which folder.
+
 
 All under `services.rotation-fm`:
 
@@ -104,6 +141,11 @@ All under `services.rotation-fm`:
 | `telegramBot.allowedUsers`     | `[]`: the admins' Telegram user ids                  |
 | `telegramBot.allowedUsersFile` | `null`: file with more admins                        |
 | `telegramBot.volumeRange`      | `null`: see the [home-manager module](../home-manager/README.md#options) |
+| `share.enable`                 | `false`: the [share](#the-share)                     |
+| `share.passwordFile`           | file with the share's password (required with it)    |
+| `share.path`                   | `"/var/lib/rotation-fm/incoming"`: the folder it offers |
+| `share.allow`                  | `["127.0.0.1" "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "::1" "fe80::/10" "fc00::/7"]`: who may connect |
+| `share.openFirewall`           | `true`: open port 445 in NixOS's firewall            |
 
 The `rotation-fm` user's home-manager configuration gets `home.stateVersion`
 from the system's `system.stateVersion`, unless you set it there.

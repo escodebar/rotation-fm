@@ -56,7 +56,7 @@
     librarian = withConfig "librarian" (lib.getExe pkgSet.librarian);
     curator = withConfig "curator" (lib.getExe pkgSet.curator);
     events = withConfig "rotation-fm-events" (lib.getExe pkgSet.events);
-    listening-tracker = withConfig "rotation-fm-listening-tracker" (lib.getExe pkgSet.listening-tracker);
+    mpd-tracker = withConfig "rotation-fm-mpd-tracker" (lib.getExe pkgSet.mpd-tracker);
     telegram-bot = withConfig "rotation-fm-telegram-bot" (lib.getExe pkgSet.telegram-bot);
   };
 
@@ -212,7 +212,7 @@ in {
         };
         Install.WantedBy = ["default.target"];
       };
-      rotation-fm-tracker = service "Rotation FM listening tracker" commands.listening-tracker {
+      rotation-fm-mpd-tracker = service "Rotation FM MPD tracker" commands.mpd-tracker {
         Unit = {
           After = ["mpd.service" "rotation-fm-events.service"];
           Wants = ["rotation-fm-events.service"];

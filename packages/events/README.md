@@ -2,7 +2,7 @@
 
 Every application says what happened, and doesn't care who listens: it
 publishes events to [NATS](https://nats.io), which keeps them all in one
-stream, only ever added to. The listening tracker publishes what MPD played,
+stream, only ever added to. The MPD tracker publishes what MPD played,
 dj what it was asked to do, the bot who pressed what, and so on. The curator
 reads the stream back to count plays and skips. Later, the analyst reads it
 all to learn from it (which albums suit a Friday night, which never a
@@ -13,7 +13,7 @@ Tuesday).
  telegram-bot ────┤  publish (MQTT)       ┌──────────────────────┐  replay (NATS)
  librarian ───────┼─────────────────────▶ │ NATS                 │ ─────────────▶ curator
  curator ─────────┤  rotation-fm/dj/...   │ stream ROTATION_FM   │ ─────────────▶ (later) the analyst
- listening-tracker┘                       │ (JetStream, on disk) │  live: nats sub 'rotation-fm.>'
+ mpd-tracker┘                       │ (JetStream, on disk) │  live: nats sub 'rotation-fm.>'
                                           └──────────────────────┘
 ```
 
@@ -69,7 +69,7 @@ application, through the terminal. An application acting for many people
 (the bot) says who with each event. An application that runs another passes
 on who's acting: `<APP>_WHO`, `<APP>_WHO_NAME` and `<APP>_VIA` (the bot sets
 `DJ_WHO=telegram:<id>`, `DJ_WHO_NAME` and `DJ_VIA=telegram` when it runs dj).
-The listening tracker records what MPD did, which doesn't say who: `who` and
+The MPD tracker records what MPD did, which doesn't say who: `who` and
 `via` are `mpd`.
 
 ## The stream
@@ -106,7 +106,7 @@ listening history its own service. Import them once; importing again skips
 the events already in the stream:
 
 ```bash
-rotation-fm-events import listening-tracker ~/.local/share/rotation-fm/listening-history.db
+rotation-fm-events import mpd-tracker ~/.local/share/rotation-fm/listening-history.db
 rotation-fm-events import dj ~/.local/share/rotation-fm/dj/events.sqlite
 rotation-fm-events import telegram-bot ~/.local/share/rotation-fm/telegram-bot/events.sqlite
 rotation-fm-events import librarian ~/.local/share/rotation-fm/librarian/events.sqlite
@@ -115,6 +115,30 @@ rotation-fm-events import curator ~/.local/share/rotation-fm/curator/events.sqli
 
 The listening history's events from before it kept the local offset get
 `utc_offset` `null`. The databases can be deleted afterwards.
+
+## Renaming an application
+
+The listening tracker became the MPD tracker (`mpd-tracker`). Its events
+from before still say `listening-tracker`; move them to the new name once,
+after the new version is running:
+
+```bash
+sudo -iu rotation-fm rotation-fm-events rename listening-tracker mpd-tracker
+```
+
+```
+listening-tracker → mpd-tracker: 5321 events moved, 0 already there, 0 unsent
+```
+
+Each event is published again under the new name, as it was (its time, who,
+details), then deleted under the old one: the one time the stream loses
+anything. The events still waiting in `~/.local/share/rotation-fm/listening-tracker`
+are sent under the new name too, and the folder goes. Nothing is deleted
+unless all of them are there under the new name. Running it again moves
+nothing. The curator reads only `mpd-tracker`: until then, its playlists miss
+the plays from before.
+
+This command is short-lived: it goes once the machines have moved.
 
 ## Configuration
 

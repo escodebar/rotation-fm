@@ -1,7 +1,7 @@
 # Curator
 
 The curator decides what's worth hearing. `curator [<name>]` builds the
-playlists from what the [listening tracker](../listening-tracker/README.md)
+playlists from what the [MPD tracker](../mpd-tracker/README.md)
 recorded and saves them in
 `$PLAYLISTS_DIR` as `.m3u` files (one per playlist, absolute paths), where
 every client can play them. Running it again replaces
@@ -70,7 +70,7 @@ albums are shuffled as a whole: tracks stay in album order. Each run shuffles
 anew.
 
 Albums come from the [music library](../librarian/README.md) (beets),
-plays and skips from the listening tracker's [events](../events/README.md),
+plays and skips from the MPD tracker's [events](../events/README.md),
 replayed from NATS. When NATS can't be reached, the curator stops with an error
 instead of writing playlists that count nothing.
 

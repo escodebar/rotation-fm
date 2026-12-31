@@ -1,9 +1,11 @@
-# Listening Tracker
+# MPD Tracker
 
-`rotation_fm.listening_tracker` is a small long-running service. It follows
+`rotation_fm.mpd_tracker` is a small long-running service. It follows
 MPD's player state and publishes what was played as [events](../events/README.md)
-(`app` `listening-tracker`, `who` and `via` `mpd`), with the track's file,
-MusicBrainz id, length and how much of it was heard in their details. It also
+(`app` `mpd-tracker`, `who` and `via` `mpd`), with the track's file,
+MusicBrainz id, length and how much of it was heard in their details. It was
+called the listening tracker (`listening-tracker`); its events moved to the
+new name with [`rotation-fm-events rename`](../events/README.md#renaming-an-application). It also
 records what plays through [AirPlay](#airplay).
 
 ## Behavior
@@ -54,7 +56,7 @@ recorded; MPD's plays are still recorded and wait.
 ## Running it
 
 ```bash
-listening-tracker
+mpd-tracker
 ```
 
 While NATS is unreachable, events wait and go out once it's back (see
@@ -66,5 +68,5 @@ While NATS is unreachable, events wait and go out once it's back (see
 |-------------------------|-----------------------------------------------|
 | `MPD_HOST`              | `localhost` (`password@host` also works)      |
 | `MPD_PORT`              | `6600`                                        |
-| `LISTENING_TRACKER_STATE` | `~/.local/share/rotation-fm/listening-tracker`: where unsent events wait |
+| `MPD_TRACKER_STATE` | `~/.local/share/rotation-fm/mpd-tracker`: where unsent events wait |
 | `ROTATION_FM_MQTT`, ... | see [events](../events/README.md)             |

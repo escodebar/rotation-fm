@@ -144,7 +144,7 @@ def set_volume(system, volume):
     assert system.run("dj", "volume", str(volume)).returncode == 0, system.output
 
 
-@then(parsers.re(r'the listening tracker recorded (?P<kinds>.+), in that order'))
+@then(parsers.re(r'the MPD tracker recorded (?P<kinds>.+), in that order'))
 def history_recorded(system, kinds):
     from system import wait_for
     expected = titles(kinds)

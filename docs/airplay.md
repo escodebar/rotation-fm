@@ -3,7 +3,7 @@
 The machine can also be an AirPlay speaker: an iPhone, iPad or Mac plays to
 it from any app (Apple Music, Spotify, a podcast) through the same sound
 card as MPD. What the app says is playing (title, artist, album) is recorded
-like MPD's plays, by the [listening tracker](../packages/listening-tracker/README.md#airplay).
+like MPD's plays, by the [MPD tracker](../packages/mpd-tracker/README.md#airplay).
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
         mpd["MPD"]
         card["sound card"]
         nats[("NATS")]
-        tracker["listening-tracker"]
+        tracker["mpd-tracker"]
     end
     phone -- "AirPlay: sound,<br/>title, artist, album" --> sps
     sps -- plays --> card
@@ -29,7 +29,7 @@ flowchart LR
   which lets go of the card while paused. While AirPlay plays, MPD can't.
 - It publishes what the app sends to NATS over MQTT, under the topic
   `airplay` (NATS subjects `airplay.title`, `airplay.artist`, ...). Those
-  messages aren't events and aren't kept: only the listening tracker
+  messages aren't events and aren't kept: only the MPD tracker
   listens, and records them as [events](events.md#airplay), into the one
   stream like everything else.
 - It is AirPlay 1: lossless, and every Apple device plays to it. The phone
@@ -85,6 +85,6 @@ The machine needs avahi to be found; shairport-sync's module turns it on.
 
 ```bash
 nats sub 'airplay.>'                                  # what shairport-sync hears
-nats sub 'rotation-fm.listening-tracker.>'            # what's recorded
+nats sub 'rotation-fm.mpd-tracker.>'            # what's recorded
 journalctl -u shairport-sync -f
 ```

@@ -6,7 +6,7 @@ counted while MPD plays, so pausing or seeking forward doesn't add to it.
 
 from datetime import datetime, timedelta, timezone
 
-from rotation_fm.listening_tracker import Tracker
+from rotation_fm.mpd_tracker import Tracker
 
 T0 = datetime(2026, 12, 24, 20, 0, tzinfo=timezone.utc)
 

@@ -1,4 +1,4 @@
-"""Listening Tracker: follows MPD's player state and publishes what was
+"""MPD Tracker: follows MPD's player state and publishes what was
 played as events."""
 
 from dataclasses import dataclass
@@ -182,7 +182,7 @@ def now():
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("mpd").setLevel(logging.WARNING)
-    events = Events("listening-tracker")
+    events = Events("mpd-tracker")
     tracker = Tracker()
     connected = False
     while True:

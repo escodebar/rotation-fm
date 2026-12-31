@@ -6,7 +6,7 @@ import pytest
 
 from rotation_fm.events import Events
 from rotation_fm.events.testing import Broker
-from rotation_fm.listening_tracker import Tracker, publish
+from rotation_fm.mpd_tracker import Tracker, publish
 
 ZURICH = timezone(timedelta(hours=1))
 
@@ -19,7 +19,7 @@ def broker(tmp_path_factory):
 
 
 def test_what_the_tracker_sees_is_published_as_mpds_doing(tmp_path, broker):
-    events = Events("listening-tracker", environ={**broker.environ, "LISTENING_TRACKER_STATE": str(tmp_path)})
+    events = Events("mpd-tracker", environ={**broker.environ, "MPD_TRACKER_STATE": str(tmp_path)})
     tracker = Tracker()
     song = {"id": "1", "file": "Metronomy/Love Letters/01.flac", "duration": "180.000",
             "musicbrainz_trackid": "mbid-1"}
@@ -27,7 +27,7 @@ def test_what_the_tracker_sees_is_published_as_mpds_doing(tmp_path, broker):
     publish(events, tracker.update(datetime(2026, 12, 25, 22, 30, tzinfo=ZURICH), "play", song, 0.0))
     publish(events, tracker.update(datetime(2026, 12, 25, 22, 30, 40, tzinfo=ZURICH), "stop", None))
 
-    start, interrupt = broker.read("listening-tracker")
+    start, interrupt = broker.read("mpd-tracker")
     assert (start["kind"], start["time"], start["utc_offset"]) == ("start", "2026-12-25T21:30:00.000Z", 60)
     assert (start["who"], start["via"]) == ("mpd", "mpd")
     assert start["details"] == {"file": "Metronomy/Love Letters/01.flac", "musicbrainz_trackid": "mbid-1",

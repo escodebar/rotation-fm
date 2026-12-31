@@ -28,7 +28,7 @@ flowchart TB
 
     subgraph user["The rotation-fm user (home-manager)"]
         bot["telegram-bot<br/>(service)"]
-        tracker["listening-tracker<br/>(service)"]
+        tracker["mpd-tracker<br/>(service)"]
         dj["dj"]
         curator["curator"]
         librarian["librarian"]
@@ -90,7 +90,7 @@ so the first stays readable:
 
 ```mermaid
 flowchart LR
-    tracker["listening-tracker<br/>start, finish, interrupt, ..."]
+    tracker["mpd-tracker<br/>start, finish, interrupt, ..."]
     dj["dj<br/>played, queued, skipped, ..."]
     curator["curator<br/>generated"]
     librarian["librarian<br/>imported, removed, put on hold, ..."]
@@ -117,7 +117,7 @@ tracker's events. The rest is there for later analysis. See
 | Part              | MPD                    | Library (music, beets) | Incoming | Playlists | NATS                   | Telegram | Its own files |
 |-------------------|------------------------|------------------------|----------|-----------|------------------------|----------|---------------|
 | MPD               | —                      | reads the music        | —        | reads     | —                      | —        | its database and state |
-| listening-tracker | follows                | —                      | —        | —         | publishes; listens to `airplay.>` | — | unsent events |
+| mpd-tracker | follows                | —                      | —        | —         | publishes; listens to `airplay.>` | — | unsent events |
 | dj                | controls               | —                      | —        | — (MPD loads them) | publishes     | —        | unsent events |
 | curator           | —                      | reads beets            | —        | writes    | reads, publishes       | —        | unsent events |
 | librarian         | tells it to rescan     | **changes** (through beets) | reads (moves with `=move`) | — | publishes | —   | pending albums, unsent events |
@@ -146,7 +146,7 @@ sequenceDiagram
     participant B as telegram-bot
     participant D as dj
     participant M as MPD
-    participant L as listening-tracker
+    participant L as mpd-tracker
     participant N as NATS
 
     You->>T: tap ▶ Play now

@@ -9,7 +9,7 @@
   inter,
   nats-server,
   events,
-  listening-tracker,
+  mpd-tracker,
   curator,
   librarian,
   dj,
@@ -20,7 +20,7 @@
   path = lib.makeBinPath [
     nats-server
     events
-    listening-tracker
+    mpd-tracker
     curator
     librarian
     dj

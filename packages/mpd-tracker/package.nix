@@ -5,7 +5,7 @@
   nats-server,
 }:
 python3Packages.buildPythonApplication {
-  pname = "rotation-fm-listening-tracker";
+  pname = "rotation-fm-mpd-tracker";
   version = "0.1.0";
   pyproject = true;
 
@@ -17,12 +17,12 @@ python3Packages.buildPythonApplication {
   build-system = [python3Packages.hatchling];
   dependencies = [python3Packages.python-mpd2 events];
 
-  pythonImportsCheck = ["rotation_fm.listening_tracker"];
+  pythonImportsCheck = ["rotation_fm.mpd_tracker"];
   nativeCheckInputs = [python3Packages.pytestCheckHook nats-server];
 
   meta = {
     description = "Follows MPD and records what is listened to";
     license = lib.licenses.gpl3Plus;
-    mainProgram = "listening-tracker";
+    mainProgram = "mpd-tracker";
   };
 }

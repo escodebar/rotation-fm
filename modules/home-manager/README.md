@@ -1,6 +1,6 @@
 # home-manager module
 
-Runs Rotation FM for your user: the listening tracker and (optionally) the
+Runs Rotation FM for your user: the MPD tracker and (optionally) the
 Telegram bot as user services, and the `dj`, `curator`, `librarian` and
 `rotation-fm-events` commands. It reads MPD's and beets' configuration and makes no decisions about
 them: you configure `services.mpd` and `programs.beets` yourself, and NATS,
@@ -146,7 +146,7 @@ listening history ran as a service? Import them once, so the playlists keep
 what was played (see [events](../../packages/events/README.md#moving-from-the-databases)):
 
 ```bash
-sudo -iu rotation-fm rotation-fm-events import listening-tracker .local/share/rotation-fm/listening-history.db
+sudo -iu rotation-fm rotation-fm-events import mpd-tracker .local/share/rotation-fm/listening-history.db
 ```
 
 and likewise `dj`, `telegram-bot`, `librarian` and `curator`, each from
@@ -231,7 +231,7 @@ sudo systemctl --user -M rotation-fm@ status mpd 'rotation-fm-*'
 others run.
 
 ```bash
-sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-tracker.service
+sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-mpd-tracker.service
 ```
 
 ## Options
@@ -253,6 +253,6 @@ sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-tracker
 | `telegramBot.volumeRange`           | `null`: the range in dB of the card's control MPD turns, for the player's volume levels (see the [bot](../../packages/telegram-bot/README.md#the-player)) |
 
 Services: `rotation-fm-events` (makes the stream, waiting up to 2 minutes
-for NATS to answer, then exits), then, once it's done, `rotation-fm-tracker`
+for NATS to answer, then exits), then, once it's done, `rotation-fm-mpd-tracker`
 and `rotation-fm-telegram-bot`. They start after `sops-nix.service`, so the
 token and password files exist when they're read.

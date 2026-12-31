@@ -19,13 +19,13 @@ sudo systemctl --user -M rotation-fm@ status mpd 'rotation-fm-*'
 | `nats` (system)             | running                                        |
 | `mpd`                       | running                                        |
 | `rotation-fm-events`        | `active (exited)`: it made the stream, once    |
-| `rotation-fm-tracker`       | running                                        |
+| `rotation-fm-mpd-tracker`       | running                                        |
 | `rotation-fm-telegram-bot`  | running (when enabled)                         |
 
 Their logs, since boot:
 
 ```bash
-sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-tracker.service -b
+sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-mpd-tracker.service -b
 ```
 
 (likewise `rotation-fm-telegram-bot.service`, `mpd.service`). Is music being

@@ -75,10 +75,10 @@ TRACKS = ("start", "finish", "interrupt")  # what counting plays and skips needs
 
 
 def read_events():
-    """The listening tracker's track events, oldest first: kind as type, and
+    """The MPD tracker's track events, oldest first: kind as type, and
     the details (file, musicbrainz_trackid, ...) beside it."""
     return [{**e["details"], "type": e["kind"], "time": datetime.fromisoformat(e["time"])}
-            for e in stream.read(app="listening-tracker") if e["kind"] in TRACKS]
+            for e in stream.read(app="mpd-tracker") if e["kind"] in TRACKS]
 
 
 def count_plays_and_skips(albums, lookup, events):

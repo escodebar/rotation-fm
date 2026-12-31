@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from rotation_fm.events import Events, from_database, import_database, read
+from rotation_fm.events import Events, from_database, import_database, read, rename
 from rotation_fm.events.testing import Broker, free_port
 
 WINTER = datetime.timezone(datetime.timedelta(hours=1))
@@ -52,7 +52,7 @@ def test_the_topic_is_the_application_and_the_kind():
     from rotation_fm.events import topic
 
     assert topic({"app": "dj", "kind": "set volume"}) == "rotation-fm/dj/set-volume"
-    assert topic({"app": "listening-tracker", "kind": "lost MPD"}) == "rotation-fm/listening-tracker/lost-mpd"
+    assert topic({"app": "mpd-tracker", "kind": "lost MPD"}) == "rotation-fm/mpd-tracker/lost-mpd"
 
 
 def test_without_being_told_it_is_the_user_at_the_terminal(tmp_path, broker):
@@ -211,7 +211,7 @@ def test_an_applications_database_is_imported_once(tmp_path, broker):
 def test_the_listening_history_becomes_the_trackers_events(tmp_path):
     history_database(tmp_path / "history.db")
 
-    start, interrupt = from_database("listening-tracker", tmp_path / "history.db")
+    start, interrupt = from_database("mpd-tracker", tmp_path / "history.db")
 
     assert (start["kind"], start["time"], start["utc_offset"], start["who"], start["via"]) == (
         "start", "2026-12-01T20:00:00.123Z", None, "mpd", "mpd")
@@ -228,9 +228,9 @@ def test_the_command_sets_up_and_imports(tmp_path, broker):
                               capture_output=True, text=True)
 
     assert run("setup").stdout == "the stream is there\n"
-    assert run("import", "listening-tracker", str(tmp_path / "history.db")).stdout == (
-        "listening-tracker: imported 2 events\n")
-    assert [e["kind"] for e in broker.read("listening-tracker")] == ["start", "interrupt"]
+    assert run("import", "mpd-tracker", str(tmp_path / "history.db")).stdout == (
+        "mpd-tracker: imported 2 events\n")
+    assert [e["kind"] for e in broker.read("mpd-tracker")] == ["start", "interrupt"]
 
 
 def test_setup_waits_for_nats_to_answer(tmp_path):
@@ -263,3 +263,92 @@ def test_setup_gives_up_after_waiting(tmp_path):
 
     assert failed.returncode == 1 and "can't reach NATS" in failed.stderr
     assert __import__("time").monotonic() - started < 15
+
+
+def tracker(tmp_path, broker, app="listening-tracker", **environ):
+    prefix = app.upper().replace("-", "_")
+    return Events(app, environ={**broker.environ, f"{prefix}_STATE": str(tmp_path / app), **environ},
+                  clock=friday_night)
+
+
+def renaming(tmp_path, broker):
+    return {**broker.environ, "LISTENING_TRACKER_STATE": str(tmp_path / "listening-tracker")}
+
+
+def test_renaming_moves_an_applications_events_to_the_new_name(tmp_path, broker):
+    old = tracker(tmp_path, broker)
+    old.record("start", file="A/1.flac", duration=180.0)
+    old.record("finish", file="A/1.flac", listened=180.0, duration=180.0)
+
+    assert rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker)) == (2, 0, 0)
+
+    assert broker.read("listening-tracker") == []
+    start, finish = broker.read("mpd-tracker")
+    assert (start["app"], start["kind"], start["time"], start["utc_offset"], start["who"], start["details"]) == (
+        "mpd-tracker", "start", "2026-12-25T21:30:00.000Z", 60, start["who"], {"file": "A/1.flac", "duration": 180.0})
+    assert finish["kind"] == "finish"
+
+
+def test_renaming_again_moves_nothing(tmp_path, broker):
+    tracker(tmp_path, broker).record("start", file="A/1.flac")
+    rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker))
+
+    assert rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker)) == (0, 0, 0)
+    assert len(broker.read("mpd-tracker")) == 1
+
+
+def test_renaming_skips_what_is_already_under_the_new_name(tmp_path, broker):
+    """Stopped half-way: published again, not yet deleted."""
+    tracker(tmp_path, broker).record("start", file="A/1.flac")
+    tracker(tmp_path, broker).record("start", file="A/2.flac")
+    [first, _] = broker.read("listening-tracker")
+    Events("mpd-tracker", environ=broker.environ).send({**first, "app": "mpd-tracker"})
+
+    assert rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker)) == (1, 1, 0)
+    assert [e["details"]["file"] for e in broker.read("mpd-tracker")] == ["A/1.flac", "A/2.flac"]
+    assert broker.read("listening-tracker") == []
+
+
+def test_renaming_sends_the_unsent_events_under_the_new_name(tmp_path, broker):
+    tracker(tmp_path, broker, **away(tmp_path) | {"LISTENING_TRACKER_STATE": str(tmp_path / "listening-tracker")}
+            ).record("start", file="A/1.flac")
+    assert (tmp_path / "listening-tracker" / "unsent.jsonl").exists()
+
+    assert rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker)) == (1, 0, 1)
+
+    [start] = broker.read("mpd-tracker")
+    assert (start["app"], start["details"]) == ("mpd-tracker", {"file": "A/1.flac"})
+    assert not (tmp_path / "listening-tracker").exists()
+
+
+def test_renaming_leaves_the_other_applications_alone(tmp_path, broker):
+    events(tmp_path, broker).record("played", album="Love Letters")
+    tracker(tmp_path, broker).record("start", file="A/1.flac")
+
+    rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker))
+
+    assert [e["kind"] for e in broker.read("dj")] == ["played"]
+
+
+def test_the_command_renames(tmp_path, broker):
+    tracker(tmp_path, broker).record("start", file="A/1.flac")
+    env = {**os.environ, **renaming(tmp_path, broker)}
+
+    result = subprocess.run([sys.executable, "-m", "rotation_fm.events", "rename", "listening-tracker", "mpd-tracker"],
+                            env=env, capture_output=True, text=True)
+
+    assert result.stdout == "listening-tracker → mpd-tracker: 1 events moved, 0 already there, 0 unsent\n"
+
+
+def test_renaming_deletes_nothing_unless_all_made_it(tmp_path, broker, monkeypatch):
+    from rotation_fm import events as module
+
+    tracker(tmp_path, broker).record("start", file="A/1.flac")
+    tracker(tmp_path, broker).record("start", file="A/2.flac")
+    publish = module._publish
+    monkeypatch.setattr(module, "_publish", lambda broker, events: publish(broker, events[:1]))  # one lost
+
+    with pytest.raises(RuntimeError, match="nothing deleted"):
+        rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker))
+
+    assert len(broker.read("listening-tracker")) == 2

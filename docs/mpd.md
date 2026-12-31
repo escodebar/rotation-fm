@@ -8,7 +8,7 @@ library, and offers the generated playlists to every client.
   identified by their tags (MusicBrainz album id, else album artist + album).
 - **Playback:** every client (`mpc`, ncmpcpp, phone apps, [dj](../packages/dj/README.md),
   the [Telegram bot](../packages/telegram-bot/README.md)) only remote-controls MPD, so
-  the [listening tracker](../packages/listening-tracker/README.md), following MPD,
+  the [MPD tracker](../packages/mpd-tracker/README.md), following MPD,
   records everything, whichever client is used. [AirPlay](airplay.md)
   plays past MPD, to the same sound card, and is recorded too.
 - **Playlists:** the [curator](../packages/curator/README.md)

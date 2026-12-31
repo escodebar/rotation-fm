@@ -338,6 +338,43 @@ def import_database(app, path, environ=None):
     return len(new), len(events) - len(new)
 
 
+def rename(old, new, environ=None):
+    """Move an application's events to a new name, once (short-lived: for
+    listening-tracker → mpd-tracker): each published again under it, then
+    deleted under the old one, only once all are there; its unsent events too.
+    Return (moved, already there, unsent)."""
+    environ = os.environ if environ is None else environ
+    state = environ.get(f"{old.upper().replace('-', '_')}_STATE") or Path.home() / ".local/share/rotation-fm" / old
+    spool = Path(state) / "unsent.jsonl"
+    unsent = [json.loads(line) for line in spool.read_text().splitlines() if line.strip()] if spool.exists() else []
+    moving = [{**e, "app": new} for e in read(app=old, environ=environ) + unsent]
+    known = {key(e) for e in read(app=new, environ=environ)}
+    missing, seen = [], set(known)
+    for event in moving:
+        if key(event) not in seen:
+            seen.add(key(event))
+            missing.append(event)
+    broker = Broker.from_environ(environ)
+    asyncio.run(_publish(broker, missing))
+    there = {key(e) for e in read(app=new, environ=environ)}
+    if any(key(e) not in there for e in moving):
+        raise RuntimeError(f"not all of {old}'s events are under {new}: nothing deleted")
+    asyncio.run(_purge(broker, f"rotation-fm.{old}.>"))
+    if spool.exists():
+        spool.unlink()
+        if not any(spool.parent.iterdir()):
+            spool.parent.rmdir()
+    return len(missing), len(moving) - len(missing), len(unsent)
+
+
+async def _purge(broker, subject):
+    client = await connect(broker)
+    try:
+        await client.jetstream().purge_stream(STREAM, subject=subject)
+    finally:
+        await client.close()
+
+
 async def _publish(broker, events):
     client = await connect(broker)
     try:
@@ -357,12 +394,18 @@ def main(argv=None):
     making.add_argument("--wait", type=float, default=0, metavar="SECONDS",
                         help="how long to keep trying while NATS doesn't answer")
     importing = commands.add_parser("import", help="import a database of before the stream")
-    importing.add_argument("app", help="whose events: listening-tracker, dj, telegram-bot, librarian, curator")
+    importing.add_argument("app", help="whose events: mpd-tracker, dj, telegram-bot, librarian, curator")
     importing.add_argument("database")
+    renaming = commands.add_parser("rename", help="move an application's events to its new name (once)")
+    renaming.add_argument("old")
+    renaming.add_argument("new")
     args = parser.parse_args(argv)
     try:
         if args.command == "setup":
             print("made the stream" if setup(wait=args.wait) else "the stream is there")
+        elif args.command == "rename":
+            moved, there, unsent = rename(args.old, args.new)
+            print(f"{args.old} → {args.new}: {moved} events moved, {there} already there, {unsent} unsent")
         else:
             imported, skipped = import_database(args.app, args.database)
             print(f"{args.app}: imported {imported} events" + (f", {skipped} already there" if skipped else ""))

@@ -14,7 +14,7 @@ the kind become dashes) and kept forever in the stream `ROTATION_FM`.
 ```bash
 nats sub 'rotation-fm.>'                          # live
 nats stream view ROTATION_FM                      # everything so far
-nats sub 'rotation-fm.listening-tracker.>' --all  # all of one app's
+nats sub 'rotation-fm.mpd-tracker.>' --all  # all of one app's
 ```
 
 Every event has `time` (UTC), `utc_offset`, `app`, `kind`, `result` (`done`,
@@ -23,7 +23,7 @@ details carry artist, title, MusicBrainz album id and one file's path.
 
 ## What happened to the music
 
-From the [listening tracker](../packages/listening-tracker/README.md), following MPD:
+From the [MPD tracker](../packages/mpd-tracker/README.md), following MPD:
 whatever played it, `who` and `via` are `mpd`. These are the raw listening;
 the [curator](../packages/curator/README.md#definitions) works out album plays and
 skips from them.
@@ -45,7 +45,7 @@ library.
 
 ### AirPlay
 
-Also from the listening tracker, when the machine is an
+Also from the MPD tracker, when the machine is an
 [AirPlay speaker](airplay.md): `via` `airplay`, `who` the phone's name. The
 details are what the app sent (`title`, `artist`, `album`, `genre`), not a
 file. The curator counts only `via` `mpd`.
@@ -104,7 +104,7 @@ One tap on ⏭ in Telegram shows up three times, each as its app saw it:
 |-------------------|-------------|----------------------------------------|
 | telegram-bot      | `pressed`   | Ana pressed skip                       |
 | dj                | `skipped`   | dj skipped Love Letters, for Ana, via telegram |
-| listening-tracker | `interrupt`, `start` | MPD stopped one track and started the next |
+| mpd-tracker | `interrupt`, `start` | MPD stopped one track and started the next |
 
 That's on purpose: whether a press reached dj, and whether dj reached MPD, is
 in the comparison. Matching them up is the analysis's job.

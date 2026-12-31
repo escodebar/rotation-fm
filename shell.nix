@@ -1,7 +1,7 @@
 {pkgs, ...}: let
   python = pkgs.python3.withPackages (ps: [
     ps.beets-minimal # librarian; the curator reads its database
-    ps.python-mpd2 # listening-tracker, dj
+    ps.python-mpd2 # mpd-tracker, dj
     ps.paho-mqtt # events: publishing
     ps.nats-py # events: reading the stream
     ps.bcrypt # events' tests: a NATS with a password
@@ -19,7 +19,7 @@ in
     packages = [
       python
       (command "rotation-fm-events" "rotation_fm.events")
-      (command "listening-tracker" "rotation_fm.listening_tracker")
+      (command "mpd-tracker" "rotation_fm.mpd_tracker")
       (command "curator" "rotation_fm.curator")
       (command "librarian" "rotation_fm.librarian")
       (command "dj" "rotation_fm.dj")

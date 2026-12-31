@@ -1,5 +1,5 @@
 [project]
-name = "rotation-fm-listening-tracker"
+name = "rotation-fm-mpd-tracker"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 description = "Follows MPD and records what is listened to in the listening history"
@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = ["python-mpd2", "rotation-fm-events"]
 
 [project.scripts]
-listening-tracker = "rotation_fm.listening_tracker:main"
+mpd-tracker = "rotation_fm.mpd_tracker:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

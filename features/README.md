@@ -2,7 +2,7 @@
 
 How the whole system behaves, as scenarios in Gherkin. Each scenario starts
 a fresh Rotation FM: MPD (with silent output), NATS (with JetStream and
-MQTT), the listening tracker, beets, `curator`, `dj`, and the Telegram bot
+MQTT), the MPD tracker, beets, `curator`, `dj`, and the Telegram bot
 against a stand-in Telegram server. Albums are tiny FLAC files of silence
 that really play, so the tracker counts real listening time. Only listening
 from past days ("heard ... 10 days ago") is published straight to the event

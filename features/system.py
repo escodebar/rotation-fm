@@ -1,6 +1,6 @@
 """The whole of Rotation FM, started fresh for each scenario.
 
-Real MPD (silent output), NATS (the event stream), listening tracker,
+Real MPD (silent output), NATS (the event stream), MPD tracker,
 beets, curator and dj; the Telegram bot against a stand-in Telegram server.
 Tracks really play, so the tracker counts real listening time; they are
 short to keep the scenarios quick.
@@ -118,8 +118,8 @@ audio_output {{
         wait_for(lambda: self.reachable(self.nats_port) and self.reachable(self.mqtt_port), "NATS")
         setup = subprocess.run(["rotation-fm-events", "setup"], env=self.env, capture_output=True, text=True)
         assert setup.returncode == 0, setup.stderr
-        self.spawn("listening-tracker", "listening-tracker")
-        wait_for(lambda: "connected to MPD" in self.log("listening-tracker"), "the tracker")
+        self.spawn("mpd-tracker", "mpd-tracker")
+        wait_for(lambda: "connected to MPD" in self.log("mpd-tracker"), "the tracker")
 
     def stop(self):
         for _, process in reversed(self.processes):
@@ -225,14 +225,14 @@ audio_output {{
 
     def events(self):
         """What the tracker published: each kind as type, beside its details."""
-        return [{**e["details"], "type": e["kind"], "time": e["time"]} for e in self.recorded("listening-tracker")]
+        return [{**e["details"], "type": e["kind"], "time": e["time"]} for e in self.recorded("mpd-tracker")]
 
     def post_event(self, event):
         """Publish a track event as the tracker would have, at its time."""
         event = dict(event)
         kind, moment = event.pop("type"), datetime.fromisoformat(event.pop("time"))
-        tracker = stream.Events("listening-tracker",
-                                environ={**self.env, "LISTENING_TRACKER_STATE": str(self.root / "past")})
+        tracker = stream.Events("mpd-tracker",
+                                environ={**self.env, "MPD_TRACKER_STATE": str(self.root / "past")})
         tracker.record(kind, actor=("mpd", None, "mpd"), at=moment, **event)
 
     def settle(self):

@@ -40,8 +40,8 @@ Decisions so far:
 - Playback is recorded at the server (MPD; shairport-sync for AirPlay),
   never in a client. Only Rotation FM's applications publish events:
   shairport-sync publishes what it hears to NATS outside the stream, and the
-  listening tracker records it.
-- The listening tracker publishes raw track events; album plays and skips
+  MPD tracker records it.
+- The MPD tracker publishes raw track events; album plays and skips
   are derived when the curator reads them, from the definitions in
   `packages/curator/README.md`.
 - Components talk through MPD, the beets library and the event stream.
@@ -75,6 +75,6 @@ gives that user's MPD and beets their defaults.
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the folders in `packages/` on
-`PYTHONPATH` and provides the `listening-tracker`, `curator`, `librarian`,
+`PYTHONPATH` and provides the `mpd-tracker`, `curator`, `librarian`,
 `dj`, `telegram-bot` and `rotation-fm-events` commands, plus `beet`, `mpd`,
 `mpc`, `nats-server` and `nats`.

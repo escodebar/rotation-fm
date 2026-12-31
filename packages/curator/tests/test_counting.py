@@ -31,7 +31,7 @@ def lookup():
 
 
 class History:
-    """Writes events the way the listening tracker records them."""
+    """Writes events the way the MPD tracker records them."""
 
     def __init__(self):
         self.events = []

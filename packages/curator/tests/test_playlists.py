@@ -205,7 +205,7 @@ def test_listing_the_names_records_nothing(tmp_path, monkeypatch, capsys):
 def test_plays_and_skips_come_from_the_trackers_events(tmp_path, monkeypatch, broker):
     from rotation_fm.events import Events
 
-    tracker = Events("listening-tracker", environ={**broker.environ, "LISTENING_TRACKER_STATE": str(tmp_path)})
+    tracker = Events("mpd-tracker", environ={**broker.environ, "MPD_TRACKER_STATE": str(tmp_path)})
     for minutes, kind in ((0, "start"), (3, "finish"), (4, "volume")):
         details = {} if kind == "volume" else {"file": "LL/1.flac", "musicbrainz_trackid": None,
                                                 "listened": 180.0 if kind == "finish" else 0.0, "duration": 180.0}

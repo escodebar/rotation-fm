@@ -34,7 +34,7 @@
       }: {
         packages = rec {
           events = pkgs.callPackage ./packages/events/package.nix {};
-          listening-tracker = pkgs.callPackage ./packages/listening-tracker/package.nix {inherit events;};
+          mpd-tracker = pkgs.callPackage ./packages/mpd-tracker/package.nix {inherit events;};
           curator = pkgs.callPackage ./packages/curator/package.nix {inherit events;};
           librarian = pkgs.callPackage ./packages/librarian/package.nix {inherit events;};
           dj = pkgs.callPackage ./packages/dj/package.nix {
@@ -47,7 +47,7 @@
         checks =
           config.packages
           // {
-            features = pkgs.callPackage ./features/check.nix {inherit (config.packages) events listening-tracker curator librarian dj telegram-bot;};
+            features = pkgs.callPackage ./features/check.nix {inherit (config.packages) events mpd-tracker curator librarian dj telegram-bot;};
           }
           // lib.optionalAttrs (system == "x86_64-linux") {
             nixos-module = pkgs.callPackage ./modules/nixos/check.nix {

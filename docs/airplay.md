@@ -53,7 +53,9 @@ configuration in the Nix store holds a placeholder, and the real file, in
     arguments = "-c ${config.sops.templates."shairport-sync.conf".path}";
     settings = {
       general = {
-        name = "Rotation FM"; # in the AirPlay menu
+        # In the AirPlay menu. It's also shairport-sync's MQTT client ID, and
+        # NATS refuses a space there: a no-break space looks the same.
+        name = builtins.fromJSON ''"Rotation\u00a0FM"'';
         output_backend = "alsa";
       };
       alsa.output_device = "hw:CARD=Audio"; # MPD's sound card

@@ -116,11 +116,12 @@ one folder per album, then 📥 Import in Telegram (or `librarian import`).
   starts: it doesn't let anyone log in to the machine. Changing the file and
   restarting `samba-smbd` changes it.
 - **Only the local network**: addresses in the private ranges (`share.allow`),
-  SMB 3 or newer, no guests. `share.openFirewall` (on by default) opens its
+  SMB 3 or newer, no guests (they don't even get the list of shares). `share.openFirewall` (on by default) opens its
   port (445) when NixOS's firewall is on.
 - **Mac-friendly**: Finder's hidden files (`.DS_Store`, `._*`) stay out of
-  the folder. With avahi running (`services.avahi.enable`), the machine shows
-  up in Finder's sidebar.
+  the folder. With avahi running and publishing (`services.avahi.enable`,
+  `services.avahi.settings.publish.disable-publishing = false`), the machine
+  announces its share and shows up in Finder's sidebar.
 - **Nothing is recorded** about what arrives: the librarian's events say what
   was imported, from which folder.
 

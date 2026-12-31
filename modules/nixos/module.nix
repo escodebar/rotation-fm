@@ -3,11 +3,22 @@
   config,
   lib,
   options,
+  pkgs,
   ...
 }: let
   inherit (lib) mkDefault mkEnableOption mkIf mkOption types;
   cfg = config.services.rotation-fm;
   home = config.users.users.${cfg.user}.home;
+
+  # The share's password, into Samba's own database: rotation-fm-share-password
+  # <user> <file> [smbpasswd's options]. Not a login password.
+  sharePassword = pkgs.writeShellScript "rotation-fm-share-password" ''
+    set -eu
+    user=$1 file=$2
+    shift 2
+    password=$(cat "$file")
+    printf '%s\n%s\n' "$password" "$password" | ${config.services.samba.package}/bin/smbpasswd "$@" -s -a "$user" >/dev/null
+  '';
 in {
   options.services.rotation-fm = {
     enable = mkEnableOption "Rotation FM: the user that runs it, NATS, and that user's MPD and beets";
@@ -42,6 +53,29 @@ in {
         type = types.str;
         example = lib.literalExpression ''config.sops.secrets."rotation-fm/nats-password".path'';
         description = "File with NATS's password itself, readable by the user. Read at run time.";
+      };
+    };
+    share = {
+      enable = mkEnableOption "the share: an incoming folder offered over the network (Samba)";
+      passwordFile = mkOption {
+        type = types.str;
+        example = lib.literalExpression ''config.sops.secrets."rotation-fm/share-password".path'';
+        description = "File with the share's password, for its one login (the user). Read by root when the share starts.";
+      };
+      path = mkOption {
+        type = types.str;
+        default = "/var/lib/rotation-fm/incoming";
+        description = "The folder the share offers; an incoming folder whose albums move into the library on import.";
+      };
+      allow = mkOption {
+        type = types.listOf types.str;
+        default = ["127.0.0.1" "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "::1" "fe80::/10" "fc00::/7"];
+        description = "Who may connect: addresses and networks (Samba's `hosts allow`). By default the local network.";
+      };
+      openFirewall = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Open the share's port (445) in NixOS's firewall.";
       };
     };
     telegramBot = mkOption {
@@ -86,6 +120,54 @@ in {
         };
       };
     })
+    (mkIf (cfg.enable && cfg.share.enable) {
+      # Its own folder: whatever arrives belongs to the user, so it moves.
+      systemd.tmpfiles.rules = ["d ${cfg.share.path} 0750 ${cfg.user} users -"];
+
+      services.samba = {
+        enable = true;
+        nmbd.enable = false; # NetBIOS names: mDNS (avahi) finds it instead
+        winbindd.enable = false; # no domain
+        settings = {
+          global = {
+            "server min protocol" = "SMB3";
+            "hosts allow" = lib.concatStringsSep " " cfg.share.allow;
+            "hosts deny" = "ALL";
+            "map to guest" = "Never";
+            "restrict anonymous" = 2; # no anonymous sessions: not even the list of shares
+            "load printers" = "no";
+            "disable spoolss" = "yes";
+          };
+          incoming = {
+            path = cfg.share.path;
+            "valid users" = cfg.user;
+            "force user" = cfg.user;
+            "read only" = "no";
+            "create mask" = "0640";
+            "directory mask" = "0750";
+            # Finder's metadata in extended attributes, its hidden files kept out.
+            "vfs objects" = "fruit streams_xattr";
+            "veto files" = "/.DS_Store/._*/";
+            "delete veto files" = "yes";
+          };
+        };
+      };
+      systemd.services.samba-smbd.serviceConfig.ExecStartPre = ["${sharePassword} ${cfg.user} ${cfg.share.passwordFile}"];
+      networking.firewall.allowedTCPPorts = mkIf cfg.share.openFirewall [445];
+      # Finder's sidebar: the machine announces its share over mDNS, when avahi
+      # runs (this Samba doesn't announce itself).
+      services.avahi.extraServiceFiles.rotation-fm-share = ''
+        <?xml version="1.0" standalone='no'?>
+        <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+        <service-group>
+          <name replace-wildcards="yes">%h</name>
+          <service>
+            <type>_smb._tcp</type>
+            <port>445</port>
+          </service>
+        </service-group>
+      '';
+    })
     # Only with home-manager's NixOS module: without it, the assertion above says so.
     (lib.optionalAttrs (options ? home-manager) {
       home-manager.users.${cfg.user} = mkIf cfg.enable {
@@ -107,7 +189,13 @@ in {
 
         services.rotation-fm = {
           enable = true;
-          inherit (cfg) incoming telegramBot;
+          incoming =
+            cfg.incoming
+            ++ lib.optional cfg.share.enable {
+              path = cfg.share.path;
+              move = true;
+            };
+          inherit (cfg) telegramBot;
           events = {
             inherit (cfg) user;
             passwordFile = cfg.nats.passwordFile;

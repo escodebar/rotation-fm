@@ -54,6 +54,10 @@
               inherit (inputs.nixpkgs.lib) nixosSystem;
               modules = [inputs.home-manager.nixosModules.home-manager inputs.self.nixosModules.default];
             };
+            share = pkgs.callPackage ./modules/nixos/share-check.nix {
+              inherit (inputs.nixpkgs.lib) nixosSystem;
+              modules = [inputs.home-manager.nixosModules.home-manager inputs.self.nixosModules.default];
+            };
           };
         devShells = rec {
           default = pkgs.callPackage ./shell.nix {};

@@ -99,12 +99,14 @@ Each component is a Nix package (`nix build .#dj`, ...) whose build runs its
 tests; `nix flake check` builds them all, runs the scenarios, and evaluates
 a NixOS system with the [NixOS module](../modules/nixos/README.md)
 (`.#checks.x86_64-linux.nixos-module`: it checks what the module sets up,
-without building or booting the system).
+without building or booting the system). `.#checks.x86_64-linux.share` runs
+a real Samba with the share's configuration and connects to it like a Mac
+would.
 
 GitHub runs each package's tests too, on every push and pull request
 ([`tests.yml`](../.github/workflows/tests.yml)): the same `nix build`, for
 all packages in one job, so each package's tests run once (a failure's log
-lines start with the package's name), and the NixOS module's check. The scenarios don't run there; they play music, and are meant
+lines start with the package's name), and the NixOS module's checks. The scenarios don't run there; they play music, and are meant
 to run on real hardware.
 
 ## Layout

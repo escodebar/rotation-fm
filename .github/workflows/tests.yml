@@ -1,7 +1,8 @@
 # Each package's tests, as `nix build` runs them: on every push and pull
 # request. One job builds all packages, so each package's tests run once
 # (Nix builds them in parallel; a failure's log lines name the package), and
-# a NixOS system with the NixOS module evaluates. The
+# a NixOS system with the NixOS module evaluates, and its share works with a
+# real Samba. The
 # scenarios in features/ don't run here: they play music, and run on real
 # hardware instead.
 name: tests
@@ -35,4 +36,5 @@ jobs:
             .#checks.x86_64-linux.librarian \
             .#checks.x86_64-linux.dj \
             .#checks.x86_64-linux.telegram-bot \
-            .#checks.x86_64-linux.nixos-module
+            .#checks.x86_64-linux.nixos-module \
+            .#checks.x86_64-linux.share

@@ -85,6 +85,8 @@ device, which mixer), NATS's password, and checking that it runs.
   [events](../../docs/events.md#reading-them)).
 - **The share**, if turned on: Samba, offering its incoming folder (see
   [the share](#the-share)).
+- **AirPlay**, if turned on: shairport-sync, logging in to NATS with the
+  user's password, put in when it starts (see [AirPlay](../../docs/airplay.md#setting-it-up)).
 
   Anything else goes in `home-manager.users.rotation-fm` as usual. Plugins
   added there join beets' (`lib.mkForce` replaces them); the other settings
@@ -151,7 +153,10 @@ All under `services.rotation-fm`:
 | `telegramBot.allowedUsers`     | `[]`: the admins' Telegram user ids                  |
 | `telegramBot.allowedUsersFile` | `null`: file with more admins                        |
 | `telegramBot.volumeRange`      | `null`: see the [home-manager module](../home-manager/README.md#options) |
-| `airplay.enable`               | `false`: the [AirPlay tracker](../../packages/airplay-tracker/README.md); shairport-sync is set up [by hand](../../docs/airplay.md#setting-it-up) for now |
+| `airplay.enable`               | `false`: an [AirPlay](../../docs/airplay.md) speaker (shairport-sync) and the [AirPlay tracker](../../packages/airplay-tracker/README.md) |
+| `airplay.name`                 | `"Rotation FM"` (with a no-break space): in the AirPlay menu |
+| `airplay.outputDevice`         | `"default"`: the ALSA device it plays to, MPD's sound card (`"hw:CARD=Audio"`) |
+| `airplay.openFirewall`         | `true`: open AirPlay's ports in NixOS's firewall      |
 | `share.enable`                 | `false`: the [share](#the-share)                     |
 | `share.passwordFile`           | file with the share's password (required with it)    |
 | `share.path`                   | the first incoming folder, else `"/var/lib/rotation-fm/incoming"`: the folder it offers |

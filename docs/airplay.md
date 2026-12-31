@@ -43,60 +43,33 @@ flowchart LR
 
 ## Setting it up
 
-For now shairport-sync is set up by hand, in the NixOS configuration, next to the
-[NixOS module](../modules/nixos/README.md). It logs in to NATS like the
-other programs. The password goes in with a
-[sops-nix template](https://github.com/Mic92/sops-nix#templates): the
-configuration in the Nix store holds a placeholder, and the real file, in
-`/run/secrets/rendered`, only `shairport` can read.
+With the [NixOS module](../modules/nixos/README.md):
 
 ```nix
-{config, pkgs, ...}: {
-  services.shairport-sync = {
-    enable = true;
-    openFirewall = true; # TCP 5000, UDP 6001-6011
-    arguments = "-c ${config.sops.templates."shairport-sync.conf".path}";
-    settings = {
-      general = {
-        # In the AirPlay menu. It's also shairport-sync's MQTT client ID, and
-        # NATS refuses a space there: a no-break space looks the same.
-        name = builtins.fromJSON ''"Rotation\u00a0FM"'';
-        output_backend = "alsa";
-      };
-      alsa.output_device = "hw:CARD=Audio"; # MPD's sound card
-      sessioncontrol = {
-        run_this_before_play_begins = "${pkgs.mpc}/bin/mpc -q --host=127.0.0.1 pause";
-        wait_for_completion = "yes"; # MPD lets go of the card before AirPlay takes it
-      };
-      metadata.enabled = "yes";
-      mqtt = {
-        enabled = "yes";
-        hostname = "127.0.0.1";
-        port = 1883;
-        username = config.services.rotation-fm.user;
-        password = config.sops.placeholder."rotation-fm/nats-password";
-        topic = "airplay";
-        publish_parsed = "yes";
-      };
-    };
-  };
-  sops.templates."shairport-sync.conf" = {
-    file = config.environment.etc."shairport-sync.conf".source;
-    owner = "shairport";
-    restartUnits = ["shairport-sync.service"];
-  };
-}
+services.rotation-fm.airplay = {
+  enable = true;
+  outputDevice = "hw:CARD=Audio"; # MPD's sound card (ALSA)
+};
 ```
 
-And the AirPlay tracker, with the [NixOS module](../modules/nixos/README.md):
+That sets up shairport-sync and runs the AirPlay tracker:
 
-```nix
-services.rotation-fm.airplay.enable = true;
-```
+- **shairport-sync** plays to `outputDevice` and pauses MPD first, waiting
+  until it let go of the card. It appears as `name` ("Rotation FM").
+  That's also its MQTT client ID, which NATS refuses with a space: the
+  default has a no-break space, which looks the same.
+- **It logs in to NATS** as the user, with the password from
+  `nats.passwordFile`. The configuration in the Nix store holds a
+  placeholder; when shairport-sync starts, the password is put in, in
+  `/run/shairport-sync`, which only `shairport` can read. Changing the
+  password and restarting `shairport-sync` is enough.
+- **The firewall** opens AirPlay's ports (TCP 5000, UDP 6001-6011) with
+  `airplay.openFirewall`, on by default.
+- **avahi** runs and publishes: that's how the phone finds the speaker.
 
-Then, on the phone: Control Center → the AirPlay button → Rotation FM.
-
-The machine needs avahi to be found; shairport-sync's module turns it on.
+Anything else of shairport-sync's goes in `services.shairport-sync.settings`
+as usual. Then, on the phone: Control Center → the AirPlay button →
+Rotation FM.
 
 ## Checking it
 

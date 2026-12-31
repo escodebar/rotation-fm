@@ -93,8 +93,8 @@ device, which mixer), NATS's password, and checking that it runs.
 ## The share
 
 New albums can also come over the network: turn on the share, and the
-machine offers an incoming folder of its own as a Samba (SMB) share, which
-macOS, Windows and Linux reach from their file managers.
+machine offers an incoming folder as a Samba (SMB) share, which macOS,
+Windows and Linux reach from their file managers.
 
 ```nix
 services.rotation-fm.share = {
@@ -108,18 +108,25 @@ On the Mac: Finder → Go → Connect to Server, `smb://<host>/incoming`, log in
 as `rotation-fm` with the password (the keychain can keep it). Drag albums in,
 one folder per album, then 📥 Import in Telegram (or `librarian import`).
 
-- **Its own folder**, `share.path` (by default `/var/lib/rotation-fm/incoming`),
-  added to the incoming folders with `move = true`: whatever arrives belongs to
-  `rotation-fm`, so imported albums move into the library and the folder
-  empties itself; albums waiting for a decision stay in it. Put it on the same
-  disk as the music to make the move instant.
+- **The incoming folder**, `share.path`: the first of `incoming`, where you
+  already put new albums (on the disk you chose for them). It keeps its own
+  `move`: with `move = true`, imported albums move into the library and the
+  share empties itself; otherwise they're copied and stay until you clear
+  them. Albums waiting for a decision stay either way. Whatever arrives
+  through the share belongs to `rotation-fm`, so the folder must be one it
+  can write to.
+- **Without incoming folders**, the share gets one of its own,
+  `/var/lib/rotation-fm/incoming`, made by the module and added to the
+  incoming folders with `move = true`. Another `share.path` that isn't an
+  incoming folder is added the same way; you make that folder.
 - **One login**, `rotation-fm`, with the password from `share.passwordFile`.
   It is Samba's own password, entered into Samba's database when the share
   starts: it doesn't let anyone log in to the machine. Changing the file and
   restarting `samba-smbd` changes it.
 - **Only the local network**: addresses in the private ranges (`share.allow`),
-  SMB 3 or newer, no guests (they don't even get the list of shares). `share.openFirewall` (on by default) opens its
-  port (445) when NixOS's firewall is on.
+  SMB 3 or newer, no guests (they don't even get the list of shares).
+  `share.openFirewall` (on by default) opens its port (445) when NixOS's
+  firewall is on.
 - **Mac-friendly**: Finder's hidden files (`.DS_Store`, `._*`) stay out of
   the folder. With avahi running and publishing (`services.avahi.enable`,
   `services.avahi.settings.publish.disable-publishing = false`), the machine
@@ -147,7 +154,7 @@ All under `services.rotation-fm`:
 | `airplay.enable`               | `false`: the [AirPlay tracker](../../packages/airplay-tracker/README.md); shairport-sync is set up [by hand](../../docs/airplay.md#setting-it-up) for now |
 | `share.enable`                 | `false`: the [share](#the-share)                     |
 | `share.passwordFile`           | file with the share's password (required with it)    |
-| `share.path`                   | `"/var/lib/rotation-fm/incoming"`: the folder it offers |
+| `share.path`                   | the first incoming folder, else `"/var/lib/rotation-fm/incoming"`: the folder it offers |
 | `share.allow`                  | `["127.0.0.1" "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "::1" "fe80::/10" "fc00::/7"]`: who may connect |
 | `share.openFirewall`           | `true`: open port 445 in NixOS's firewall            |
 

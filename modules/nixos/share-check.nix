@@ -9,7 +9,10 @@
   modules,
   samba,
 }: let
-  machine = allow:
+  machine = {
+    allow ? null,
+    incoming ? [],
+  }:
     (nixosSystem {
       system = "x86_64-linux";
       modules =
@@ -24,6 +27,7 @@
             system.stateVersion = "26.05";
             services.rotation-fm = {
               enable = true;
+              inherit incoming;
               nats = {
                 passwordHash = "$2a$11$hash";
                 passwordFile = "/run/secrets/nats-password";
@@ -38,15 +42,31 @@
           }
         ];
     }).config;
-  local = machine null; # the local network, by default
-  elsewhere = machine ["10.0.0.0/8"]; # not this machine's 127.0.0.1
+  local = machine {}; # the local network, by default; no incoming folder
+  elsewhere = machine {allow = ["10.0.0.0/8"];}; # not this machine's 127.0.0.1
+  # The iMac: an incoming folder on the big disk.
+  imac = machine {incoming = [{path = "/home/incoming";} {path = "/srv/other";}];};
   smbConf = config: config.environment.etc."samba/smb.conf".source;
   # "<script> rotation-fm /run/secrets/share-password": the script.
   passwordScript = lib.head (lib.splitString " " (lib.head local.systemd.services.samba-smbd.serviceConfig.ExecStartPre));
   home = local.home-manager.users.rotation-fm;
   expect = what: actual: wanted:
     lib.assertMsg (actual == wanted) "${what}: ${builtins.toJSON actual}, not ${builtins.toJSON wanted}";
+  offered = config: lib.head (lib.filter (lib.hasPrefix "path=") (lib.splitString "\n" (builtins.readFile (smbConf config))));
 in
+  assert expect "the share offers the first incoming folder" (offered imac) "path=/home/incoming";
+  assert expect "the incoming folders, the share's not added again, its move kept" imac.home-manager.users.rotation-fm.services.rotation-fm.incoming [
+    {
+      path = "/home/incoming";
+      move = false;
+    }
+    {
+      path = "/srv/other";
+      move = false;
+    }
+  ];
+  assert lib.assertMsg (!(lib.any (lib.hasInfix "incoming") imac.systemd.tmpfiles.rules)) "the module touches a folder it didn't make";
+  assert expect "without incoming folders, the share's own" (offered local) "path=/var/lib/rotation-fm/incoming";
   assert expect "the share's folder is an incoming folder, moved from" home.services.rotation-fm.incoming [
     {
       path = "/var/lib/rotation-fm/incoming";

@@ -10,6 +10,10 @@
   cfg = config.services.rotation-fm;
   home = config.users.users.${cfg.user}.home;
 
+  # The share offers an incoming folder: the first, else one of its own.
+  shareOwnFolder = "/var/lib/rotation-fm/incoming";
+  shareIsIncoming = lib.any (folder: toString folder.path == cfg.share.path) cfg.incoming;
+
   # The share's password, into Samba's own database: rotation-fm-share-password
   # <user> <file> [pdbedit's options]. Not a login password. At every start: the
   # user goes and comes back with the file's password (pdbedit doesn't change one).
@@ -67,8 +71,12 @@ in {
       };
       path = mkOption {
         type = types.str;
-        default = "/var/lib/rotation-fm/incoming";
-        description = "The folder the share offers; an incoming folder whose albums move into the library on import.";
+        default =
+          if cfg.incoming != []
+          then toString (lib.head cfg.incoming).path
+          else shareOwnFolder;
+        defaultText = lib.literalExpression ''the first incoming folder's path, else "/var/lib/rotation-fm/incoming"'';
+        description = "The folder the share offers. An incoming folder keeps its own `move`; any other is added to the incoming folders with `move = true`. The user must be able to write to it.";
       };
       allow = mkOption {
         type = types.listOf types.str;
@@ -126,8 +134,9 @@ in {
       };
     })
     (mkIf (cfg.enable && cfg.share.enable) {
-      # Its own folder: whatever arrives belongs to the user, so it moves.
-      systemd.tmpfiles.rules = ["d ${cfg.share.path} 0750 ${cfg.user} users -"];
+      # Its own folder, if it has one: whatever arrives belongs to the user, so it moves.
+      # A folder of yours stays as you made it.
+      systemd.tmpfiles.rules = lib.optional (cfg.share.path == shareOwnFolder && !shareIsIncoming) "d ${shareOwnFolder} 0750 ${cfg.user} users -";
 
       services.samba = {
         enable = true;
@@ -196,7 +205,7 @@ in {
           enable = true;
           incoming =
             cfg.incoming
-            ++ lib.optional cfg.share.enable {
+            ++ lib.optional (cfg.share.enable && !shareIsIncoming) {
               path = cfg.share.path;
               move = true;
             };

@@ -25,8 +25,9 @@ flowchart LR
 ```
 
 - **[shairport-sync](https://github.com/mikebrady/shairport-sync)** receives
-  AirPlay and plays it to the sound card. Before it plays, it pauses MPD,
-  which lets go of the card while paused. While AirPlay plays, MPD can't.
+  AirPlay and plays it to the sound card. Before it plays, it pauses MPD
+  and waits: MPD lets go of the card while paused. While AirPlay plays, MPD
+  can't.
 - It publishes what the app sends to NATS over MQTT, under the topic
   `airplay` (NATS subjects `airplay.title`, `airplay.artist`, ...). Those
   messages aren't events and aren't kept: only the AirPlay tracker
@@ -56,7 +57,10 @@ configuration in the Nix store holds a placeholder, and the real file, in
         output_backend = "alsa";
       };
       alsa.output_device = "hw:CARD=Audio"; # MPD's sound card
-      sessioncontrol.run_this_before_play_begins = "${pkgs.mpc}/bin/mpc --host=127.0.0.1 pause";
+      sessioncontrol = {
+        run_this_before_play_begins = "${pkgs.mpc}/bin/mpc -q --host=127.0.0.1 pause";
+        wait_for_completion = "yes"; # MPD lets go of the card before AirPlay takes it
+      };
       metadata.enabled = "yes";
       mqtt = {
         enabled = "yes";

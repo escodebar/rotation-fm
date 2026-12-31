@@ -70,7 +70,7 @@ class Tracker:
         events = []
         if volume is not None and volume >= 0:
             if self.volume is not None and volume != self.volume:
-                events.append({"time": now.isoformat(), "type": "volume", "from": self.volume, "to": volume})
+                events.append({"time": now.isoformat(), "type": "changed volume", "from": self.volume, "to": volume})
             self.volume = volume
         same = (
             self.current is not None
@@ -96,21 +96,21 @@ class Tracker:
             if track.playing_since is not None:
                 expected += (now - track.position_at).total_seconds()
             if abs(elapsed - expected) > SEEK_TOLERANCE:
-                events.append(self.event(now, "seek", track, **{"from": round(expected, 1), "to": round(elapsed, 1)}))
+                events.append(self.event(now, "jumped", track, **{"from": round(expected, 1), "to": round(elapsed, 1)}))
         position = round(elapsed if elapsed is not None else track.listened_until(now), 1)
         if state == "play":
             if track.paused_since is not None:
                 paused = round((now - track.paused_since).total_seconds(), 1)
-                events.append(self.event(now, "resume", track, position=position, paused=paused))
+                events.append(self.event(now, "resumed", track, position=position, paused=paused))
                 track.paused_since = None
             if track.playing_since is None:
                 track.playing_since = now
             if not track.started:
                 track.started = True
-                events.append(self.event(now, "start", track))
+                events.append(self.event(now, "started", track))
         else:
             if state == "pause" and track.started and track.paused_since is None:
-                events.append(self.event(now, "pause", track, position=position))
+                events.append(self.event(now, "paused", track, position=position))
                 track.paused_since = now
             track.listened = track.listened_until(now)
             track.playing_since = None
@@ -125,8 +125,8 @@ class Tracker:
         if track is None or not track.started:
             return []
         if track.finished(now):
-            return [self.event(now, "finish", track)]
-        return [self.event(now, "interrupt", track, reason=reason)]
+            return [self.event(now, "finished", track)]
+        return [self.event(now, "interrupted", track, reason=reason)]
 
     def lost(self, now):
         """MPD went away: close the current track; nothing is recorded until found()."""

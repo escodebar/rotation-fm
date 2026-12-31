@@ -34,13 +34,13 @@ library.
 
 | Kind        | When                                   | Also                            |
 |-------------|----------------------------------------|---------------------------------|
-| `start`     | a track starts playing                 |                                 |
-| `finish`    | a track played to its end              |                                 |
-| `interrupt` | a track stopped before its end         | how far it got; `reason`: `another track`, `stopped`, `MPD went away` |
-| `pause`     | paused                                 | `position` (seconds)            |
-| `resume`    | playing again                          | `position`, `paused` (seconds)  |
-| `seek`      | jumped within the track                | `from`, `to`                    |
-| `volume`    | the volume changed, by anyone          | `from`, `to` (percent)          |
+| `started`     | a track starts playing               |                                 |
+| `finished`    | a track played to its end            |                                 |
+| `interrupted` | a track stopped before its end       | how far it got; `reason`: `another track`, `stopped`, `MPD went away` |
+| `paused`      | paused                               | `position` (seconds)            |
+| `resumed`     | playing again                        | `position`, `paused` (seconds)  |
+| `jumped`      | jumped within the track              | `from`, `to`                    |
+| `changed volume` | the volume changed, by anyone     | `from`, `to` (percent)          |
 | `lost MPD`, `found MPD` | MPD went away, came back (also at start) | between them nothing was recorded |
 
 ### AirPlay
@@ -104,7 +104,7 @@ One tap on ⏭ in Telegram shows up three times, each as its app saw it:
 |-------------------|-------------|----------------------------------------|
 | telegram-bot      | `pressed`   | Ana pressed skip                       |
 | dj                | `skipped`   | dj skipped Love Letters, for Ana, via telegram |
-| mpd-tracker | `interrupt`, `start` | MPD stopped one track and started the next |
+| mpd-tracker | `interrupted`, `started` | MPD stopped one track and started the next |
 
 That's on purpose: whether a press reached dj, and whether dj reached MPD, is
 in the comparison. Matching them up is the analysis's job.

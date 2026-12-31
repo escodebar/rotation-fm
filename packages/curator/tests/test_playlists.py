@@ -206,16 +206,16 @@ def test_plays_and_skips_come_from_the_trackers_events(tmp_path, monkeypatch, br
     from rotation_fm.events import Events
 
     tracker = Events("mpd-tracker", environ={**broker.environ, "MPD_TRACKER_STATE": str(tmp_path)})
-    for minutes, kind in ((0, "start"), (3, "finish"), (4, "volume")):
-        details = {} if kind == "volume" else {"file": "LL/1.flac", "musicbrainz_trackid": None,
-                                                "listened": 180.0 if kind == "finish" else 0.0, "duration": 180.0}
+    for minutes, kind in ((0, "started"), (3, "finished"), (4, "changed volume")):
+        details = {} if kind == "changed volume" else {"file": "LL/1.flac", "musicbrainz_trackid": None,
+                                                "listened": 180.0 if kind == "finished" else 0.0, "duration": 180.0}
         tracker.record(kind, actor=("mpd", None, "mpd"), at=NOW + timedelta(minutes=minutes), **details)
     Events("dj", environ={**broker.environ, "DJ_STATE": str(tmp_path)}).record("played", playlist="Top 10")
 
     start, finish = curator.read_events()
 
-    assert (start["type"], start["file"], start["time"]) == ("start", "LL/1.flac", NOW)
-    assert (finish["type"], finish["listened"]) == ("finish", 180.0)
+    assert (start["type"], start["file"], start["time"]) == ("started", "LL/1.flac", NOW)
+    assert (finish["type"], finish["listened"]) == ("finished", 180.0)
 
 
 def test_without_nats_it_stops_instead_of_counting_nothing(tmp_path, monkeypatch):

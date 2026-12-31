@@ -90,7 +90,7 @@ so the first stays readable:
 
 ```mermaid
 flowchart LR
-    tracker["mpd-tracker<br/>start, finish, interrupt, ..."]
+    tracker["mpd-tracker<br/>started, finished, interrupted, ..."]
     dj["dj<br/>played, queued, skipped, ..."]
     curator["curator<br/>generated"]
     librarian["librarian<br/>imported, removed, put on hold, ..."]

@@ -214,7 +214,7 @@ def test_the_listening_history_becomes_the_trackers_events(tmp_path):
     start, interrupt = from_database("mpd-tracker", tmp_path / "history.db")
 
     assert (start["kind"], start["time"], start["utc_offset"], start["who"], start["via"]) == (
-        "start", "2026-12-01T20:00:00.123Z", None, "mpd", "mpd")
+        "started", "2026-12-01T20:00:00.123Z", None, "mpd", "mpd")
     assert start["details"] == {"file": "A/1.flac", "musicbrainz_trackid": None, "listened": 0.0, "duration": 180.0}
     assert (interrupt["utc_offset"], interrupt["details"]["reason"]) == (60, "stopped")
 
@@ -230,7 +230,7 @@ def test_the_command_sets_up_and_imports(tmp_path, broker):
     assert run("setup").stdout == "the stream is there\n"
     assert run("import", "mpd-tracker", str(tmp_path / "history.db")).stdout == (
         "mpd-tracker: imported 2 events\n")
-    assert [e["kind"] for e in broker.read("mpd-tracker")] == ["start", "interrupt"]
+    assert [e["kind"] for e in broker.read("mpd-tracker")] == ["started", "interrupted"]
 
 
 def test_setup_waits_for_nats_to_answer(tmp_path):
@@ -352,3 +352,32 @@ def test_renaming_deletes_nothing_unless_all_made_it(tmp_path, broker, monkeypat
         rename("listening-tracker", "mpd-tracker", renaming(tmp_path, broker))
 
     assert len(broker.read("listening-tracker")) == 2
+
+
+def test_renaming_a_kind_moves_only_that_kind(tmp_path, broker):
+    mpd = tracker(tmp_path, broker, app="mpd-tracker")
+    mpd.record("start", file="A/1.flac")
+    mpd.record("finish", file="A/1.flac")
+    mpd.record("volume", **{"from": 100, "to": 80})
+    environ = {**broker.environ, "MPD_TRACKER_STATE": str(tmp_path / "mpd-tracker")}
+
+    assert rename("mpd-tracker/start", "mpd-tracker/started", environ) == (1, 0, 0)
+    assert rename("mpd-tracker/volume", "mpd-tracker/changed volume", environ) == (1, 0, 0)
+
+    assert sorted(e["kind"] for e in broker.read("mpd-tracker")) == ["changed volume", "finish", "started"]
+    [started] = [e for e in broker.read("mpd-tracker") if e["kind"] == "started"]
+    assert (started["time"], started["details"]) == ("2026-12-25T21:30:00.000Z", {"file": "A/1.flac"})
+    assert rename("mpd-tracker/start", "mpd-tracker/started", environ) == (0, 0, 0)
+
+
+def test_renaming_a_kind_sends_only_its_unsent_events(tmp_path, broker):
+    state = str(tmp_path / "mpd-tracker")
+    away_tracker = tracker(tmp_path, broker, app="mpd-tracker", **away(tmp_path) | {"MPD_TRACKER_STATE": state})
+    away_tracker.record("start", file="A/1.flac")
+    away_tracker.record("finish", file="A/1.flac")
+
+    assert rename("mpd-tracker/start", "mpd-tracker/started", {**broker.environ, "MPD_TRACKER_STATE": state}) == (1, 0, 1)
+
+    assert [e["kind"] for e in broker.read("mpd-tracker")] == ["started"]
+    [waiting] = (tmp_path / "mpd-tracker" / "unsent.jsonl").read_text().splitlines()
+    assert json.loads(waiting)["kind"] == "finish"

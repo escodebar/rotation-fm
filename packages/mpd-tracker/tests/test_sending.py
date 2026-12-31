@@ -28,9 +28,9 @@ def test_what_the_tracker_sees_is_published_as_mpds_doing(tmp_path, broker):
     publish(events, tracker.update(datetime(2026, 12, 25, 22, 30, 40, tzinfo=ZURICH), "stop", None))
 
     start, interrupt = broker.read("mpd-tracker")
-    assert (start["kind"], start["time"], start["utc_offset"]) == ("start", "2026-12-25T21:30:00.000Z", 60)
+    assert (start["kind"], start["time"], start["utc_offset"]) == ("started", "2026-12-25T21:30:00.000Z", 60)
     assert (start["who"], start["via"]) == ("mpd", "mpd")
     assert start["details"] == {"file": "Metronomy/Love Letters/01.flac", "musicbrainz_trackid": "mbid-1",
                                 "listened": 0.0, "duration": 180.0}
     assert (interrupt["kind"], interrupt["details"]["reason"], interrupt["details"]["listened"]) == (
-        "interrupt", "stopped", 40.0)
+        "interrupted", "stopped", 40.0)

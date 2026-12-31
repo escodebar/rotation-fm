@@ -71,7 +71,7 @@ def read_library():
 # --- Listening history --------------------------------------------------------
 
 
-TRACKS = ("start", "finish", "interrupt")  # what counting plays and skips needs
+TRACKS = ("started", "finished", "interrupted")  # what counting plays and skips needs
 
 
 def read_events():
@@ -94,17 +94,17 @@ def count_plays_and_skips(albums, lookup, events):
         album, item = lookup.get(event.get("musicbrainz_trackid") or "") or lookup.get(
             event["file"], (None, None)
         )
-        if event["type"] == "start" and album != album_id:
+        if event["type"] == "started" and album != album_id:
             if album_id is not None and dirty and album is not None:
                 albums[album_id].skips.append(event["time"])
             album_id, position, dirty = album, 0, False
-        if album is not None and event["type"] == "finish":
+        if album is not None and event["type"] == "finished":
             albums[album].heard = True
         if album is None or album != album_id:
             continue
-        if event["type"] == "start":
+        if event["type"] == "started":
             dirty = True
-        elif event["type"] == "finish":
+        elif event["type"] == "finished":
             tracks = albums[album].tracks
             if item == tracks[position]:
                 position += 1

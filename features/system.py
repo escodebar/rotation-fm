@@ -237,7 +237,7 @@ audio_output {{
 
     def settle(self):
         """Wait until the tracker has recorded the end of the last track."""
-        wait_for(lambda: (events := self.events()) and events[-1]["type"] != "start",
+        wait_for(lambda: (events := self.events()) and events[-1]["type"] != "started",
                  "the tracker to record the last track")
 
     def heard_before(self, album, times, days_ago):
@@ -246,9 +246,9 @@ audio_output {{
         for n in range(times):
             clock = start + timedelta(hours=n)
             for track in self.albums[album]:
-                self.post_event({"type": "start", "file": track, "time": clock.isoformat()})
+                self.post_event({"type": "started", "file": track, "time": clock.isoformat()})
                 clock += timedelta(seconds=TRACK_SECONDS)
-                self.post_event({"type": "finish", "file": track, "time": clock.isoformat(),
+                self.post_event({"type": "finished", "file": track, "time": clock.isoformat(),
                                  "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
 
     def heard_track_before(self, album, track, days_ago):
@@ -256,9 +256,9 @@ audio_output {{
         clock = datetime.now(timezone.utc) - timedelta(days=days_ago) + self.history_offset
         self.history_offset += timedelta(hours=1)
         file = self.albums[album][track - 1]
-        self.post_event({"type": "start", "file": file, "time": clock.isoformat()})
+        self.post_event({"type": "started", "file": file, "time": clock.isoformat()})
         clock += timedelta(seconds=TRACK_SECONDS)
-        self.post_event({"type": "finish", "file": file, "time": clock.isoformat(),
+        self.post_event({"type": "finished", "file": file, "time": clock.isoformat(),
                          "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
 
     def skipped_before(self, album, times, days_ago):
@@ -270,14 +270,14 @@ audio_output {{
         for n in range(times):
             clock = start + timedelta(hours=n)
             first = self.albums[album][0]
-            self.post_event({"type": "start", "file": first, "time": clock.isoformat()})
+            self.post_event({"type": "started", "file": first, "time": clock.isoformat()})
             clock += timedelta(seconds=1)
-            self.post_event({"type": "interrupt", "file": first, "time": clock.isoformat(),
+            self.post_event({"type": "interrupted", "file": first, "time": clock.isoformat(),
                              "listened": 1, "duration": TRACK_SECONDS})
             for track in self.albums[other]:
-                self.post_event({"type": "start", "file": track, "time": clock.isoformat()})
+                self.post_event({"type": "started", "file": track, "time": clock.isoformat()})
                 clock += timedelta(seconds=TRACK_SECONDS)
-                self.post_event({"type": "finish", "file": track, "time": clock.isoformat(),
+                self.post_event({"type": "finished", "file": track, "time": clock.isoformat(),
                                  "listened": TRACK_SECONDS, "duration": TRACK_SECONDS})
 
     # --- Playlists --------------------------------------------------------------

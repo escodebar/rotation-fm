@@ -156,14 +156,14 @@ def history_recorded(system, kinds):
 
 @then(parsers.parse("the volume went from {before:d} to {after:d}"))
 def volume_went(system, before, after):
-    [change] = [e for e in system.events() if e["type"] == "volume"]
+    [change] = [e for e in system.events() if e["type"] == "changed volume"]
     assert (change["from"], change["to"]) == (before, after)
 
 
 @then(parsers.parse('the last track was interrupted because it was "{reason}"'))
 def interrupted_because(system, reason):
     from system import wait_for
-    wait_for(lambda: system.events()[-1]["type"] == "interrupt", "the tracker to record the interrupt")
+    wait_for(lambda: system.events()[-1]["type"] == "interrupted", "the tracker to record the interruption")
     assert system.events()[-1]["reason"] == reason
 
 
@@ -406,7 +406,7 @@ def dj_says(system, text):
 @then(parsers.re(r'"(?P<album>[^"]+)" was heard from start to end (?P<times>\d+) times?'))
 def heard_times(system, album, times):
     last_track = system.albums[album][-1]
-    finished = [e for e in system.events() if e["type"] == "finish" and e["file"] == last_track]
+    finished = [e for e in system.events() if e["type"] == "finished" and e["file"] == last_track]
     assert len(finished) == int(times)
 
 

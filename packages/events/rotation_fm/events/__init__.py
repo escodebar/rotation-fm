@@ -293,6 +293,11 @@ async def _setup(broker):
 # --- Moving from the databases ---------------------------------------------------
 
 
+# The listening history's types, as the MPD tracker names its events now.
+TRACKER_KINDS = {"start": "started", "finish": "finished", "interrupt": "interrupted", "pause": "paused",
+                 "resume": "resumed", "seek": "jumped", "volume": "changed volume"}
+
+
 def from_database(app, path):
     """The events in a database of before the stream: an application's own
     events.sqlite, or the listening history's database."""
@@ -318,7 +323,8 @@ def from_database(app, path):
             details = {k: row[k] for k in ("file", "musicbrainz_trackid", "listened", "duration")}
             details.update(json.loads(row.get("details") or "{}"))
             event = {"time": utc_time(moment), "utc_offset": row.get("utc_offset"), "app": app,
-                     "kind": row["type"], "result": "done", "who": "mpd", "who_name": None, "via": "mpd",
+                     "kind": TRACKER_KINDS.get(row["type"], row["type"]), "result": "done", "who": "mpd",
+                     "who_name": None, "via": "mpd",
                      "details": details}
         events.append(event)
     return events
@@ -339,31 +345,53 @@ def import_database(app, path, environ=None):
 
 
 def rename(old, new, environ=None):
-    """Move an application's events to a new name, once (short-lived: for
-    listening-tracker → mpd-tracker): each published again under it, then
-    deleted under the old one, only once all are there; its unsent events too.
+    """Move an application's events, or one kind of them (<app>/<kind>), to a
+    new name, once (short-lived: for listening-tracker → mpd-tracker, and its
+    kinds into the past tense): each published again under it, then deleted
+    under the old one, only once all are there; its unsent events too.
     Return (moved, already there, unsent)."""
     environ = os.environ if environ is None else environ
-    state = environ.get(f"{old.upper().replace('-', '_')}_STATE") or Path.home() / ".local/share/rotation-fm" / old
+    old_app, _, old_kind = old.partition("/")
+    new_app, _, new_kind = new.partition("/")
+    if bool(old_kind) != bool(new_kind):
+        raise ValueError("rename an application to an application, or a kind to a kind")
+
+    def matches(event):
+        return not old_kind or event["kind"] == old_kind
+
+    def renamed(event):
+        return {**event, "app": new_app, **({"kind": new_kind} if new_kind else {})}
+
+    state = environ.get(f"{old_app.upper().replace('-', '_')}_STATE") or Path.home() / ".local/share/rotation-fm" / old_app
     spool = Path(state) / "unsent.jsonl"
-    unsent = [json.loads(line) for line in spool.read_text().splitlines() if line.strip()] if spool.exists() else []
-    moving = [{**e, "app": new} for e in read(app=old, environ=environ) + unsent]
-    known = {key(e) for e in read(app=new, environ=environ)}
-    missing, seen = [], set(known)
-    for event in moving:
-        if key(event) not in seen:
-            seen.add(key(event))
-            missing.append(event)
-    broker = Broker.from_environ(environ)
-    asyncio.run(_publish(broker, missing))
-    there = {key(e) for e in read(app=new, environ=environ)}
-    if any(key(e) not in there for e in moving):
-        raise RuntimeError(f"not all of {old}'s events are under {new}: nothing deleted")
-    asyncio.run(_purge(broker, f"rotation-fm.{old}.>"))
-    if spool.exists():
-        spool.unlink()
-        if not any(spool.parent.iterdir()):
-            spool.parent.rmdir()
+    with contextlib.ExitStack() as stack:
+        waiting = []
+        if spool.exists():  # the application waits meanwhile, as it does for itself
+            lock = stack.enter_context(open(spool, "r+"))
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            waiting = [json.loads(line) for line in lock if line.strip()]
+        unsent = [e for e in waiting if matches(e)]
+        moving = [renamed(e) for e in read(app=old_app, environ=environ) if matches(e)] + [renamed(e) for e in unsent]
+        missing, seen = [], {key(e) for e in read(app=new_app, environ=environ)}
+        for event in moving:
+            if key(event) not in seen:
+                seen.add(key(event))
+                missing.append(event)
+        broker = Broker.from_environ(environ)
+        asyncio.run(_publish(broker, missing))
+        there = {key(e) for e in read(app=new_app, environ=environ)}
+        if any(key(e) not in there for e in moving):
+            raise RuntimeError(f"not all of {old}'s events are under {new}: nothing deleted")
+        asyncio.run(_purge(broker, f"rotation-fm.{old_app}." + (slug(old_kind) if old_kind else ">")))
+        rest = [e for e in waiting if not matches(e)]
+        if rest:
+            lock.seek(0)
+            lock.truncate()
+            lock.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in rest)
+        elif spool.exists():
+            spool.unlink()
+            if not any(spool.parent.iterdir()):
+                spool.parent.rmdir()
     return len(missing), len(moving) - len(missing), len(unsent)
 
 
@@ -396,7 +424,7 @@ def main(argv=None):
     importing = commands.add_parser("import", help="import a database of before the stream")
     importing.add_argument("app", help="whose events: mpd-tracker, dj, telegram-bot, librarian, curator")
     importing.add_argument("database")
-    renaming = commands.add_parser("rename", help="move an application's events to its new name (once)")
+    renaming = commands.add_parser("rename", help="move an application's events, or a kind of them (<app>/<kind>), to a new name (once)")
     renaming.add_argument("old")
     renaming.add_argument("new")
     args = parser.parse_args(argv)

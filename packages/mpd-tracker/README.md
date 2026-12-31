@@ -12,17 +12,17 @@ records what plays through [AirPlay](#airplay).
 
 - Connects to MPD and waits for player changes (play, pause, seek, next track,
   stop).
-- A track that starts playing: `start`.
-- A track that played to its end: `finish`.
-- A track that stopped before its end: `interrupt`, with how far it got and
+- A track that starts playing: `started`.
+- A track that played to its end: `finished`.
+- A track that stopped before its end: `interrupted`, with how far it got and
   why (`reason`): `another track` was chosen, playback was `stopped`, or
   `MPD went away`.
-- Pausing: `pause`, with how far into the track (`position`, seconds).
-  Playing again: `resume`, with the position and how long it was paused
+- Pausing: `paused`, with how far into the track (`position`, seconds).
+  Playing again: `resumed`, with the position and how long it was paused
   (`paused`, seconds).
-- Jumping within a track: `seek`, `from` one position `to` another.
+- Jumping within a track: `jumped`, `from` one position `to` another.
 - The volume changing, however it was changed (dj, the bot, `mpc`, a phone
-  app): `volume`, `from` and `to` (percent). Only with a mixer in MPD.
+  app): `changed volume`, `from` and `to` (percent). Only with a mixer in MPD.
 - Losing MPD: `lost MPD`; reaching it again (also when the tracker starts):
   `found MPD`. Between the two, nothing could be recorded.
 - Time spent paused doesn't count as listened.

@@ -45,14 +45,14 @@ class History:
     def listen(self, *files):
         """Listen to each track completely; returns when the last one finished."""
         for file in files:
-            self.event("start", file)
-            finished = self.event("finish", file)
+            self.event("started", file)
+            finished = self.event("finished", file)
         return finished
 
     def abandon(self, file):
         """Start a track and leave it (stop, or jump elsewhere)."""
-        self.event("start", file)
-        return self.event("interrupt", file)
+        self.event("started", file)
+        return self.event("interrupted", file)
 
 
 def count(albums, lookup, history):
@@ -131,8 +131,8 @@ def test_starting_the_same_album_over_is_not_a_skip(albums, lookup):
 def test_tracks_are_recognized_by_musicbrainz_id_when_their_file_moved(albums, lookup):
     history = History()
     history.listen("LL/1.flac", "LL/2.flac")
-    history.event("start", "Moved/03.flac", mbid="mbid-ll-3")
-    history.event("finish", "Moved/03.flac", mbid="mbid-ll-3")
+    history.event("started", "Moved/03.flac", mbid="mbid-ll-3")
+    history.event("finished", "Moved/03.flac", mbid="mbid-ll-3")
 
     assert count(albums, lookup, history)[1] == (1, 0)
 

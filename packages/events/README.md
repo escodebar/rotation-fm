@@ -113,14 +113,16 @@ rotation-fm-events import librarian ~/.local/share/rotation-fm/librarian/events.
 rotation-fm-events import curator ~/.local/share/rotation-fm/curator/events.sqlite
 ```
 
-The listening history's events from before it kept the local offset get
+The listening history's events get the MPD tracker's names (`start` becomes
+`started`, ...); those from before it kept the local offset get
 `utc_offset` `null`. The databases can be deleted afterwards.
 
-## Renaming an application
+## Renaming an application, or a kind
 
-The listening tracker became the MPD tracker (`mpd-tracker`). Its events
-from before still say `listening-tracker`; move them to the new name once,
-after the new version is running:
+The listening tracker became the MPD tracker (`mpd-tracker`), and its events
+were then named in the past tense, like everyone else's (`start` became
+`started`). The events from before keep their old names; move them once,
+after the new version is running. A whole application:
 
 ```bash
 sudo -iu rotation-fm rotation-fm-events rename listening-tracker mpd-tracker
@@ -130,13 +132,29 @@ sudo -iu rotation-fm rotation-fm-events rename listening-tracker mpd-tracker
 listening-tracker → mpd-tracker: 5321 events moved, 0 already there, 0 unsent
 ```
 
+Or one kind of an application's events, `<app>/<kind>`:
+
+```bash
+sudo -iu rotation-fm rotation-fm-events rename mpd-tracker/start mpd-tracker/started
+```
+
+The MPD tracker's, all at once:
+
+```bash
+for kinds in start:started finish:finished interrupt:interrupted pause:paused \
+             resume:resumed seek:jumped "volume:changed volume"; do
+  sudo -iu rotation-fm rotation-fm-events rename "mpd-tracker/${kinds%%:*}" "mpd-tracker/${kinds#*:}"
+done
+```
+
 Each event is published again under the new name, as it was (its time, who,
 details), then deleted under the old one: the one time the stream loses
-anything. The events still waiting in `~/.local/share/rotation-fm/listening-tracker`
-are sent under the new name too, and the folder goes. Nothing is deleted
-unless all of them are there under the new name. Running it again moves
-nothing. The curator reads only `mpd-tracker`: until then, its playlists miss
-the plays from before.
+anything. Its events still waiting to be sent (in
+`~/.local/share/rotation-fm/<app>`) are sent under the new name too, and
+leave the folder; the folder goes once it's empty. Nothing is deleted unless
+all of them are there under the new name. Running it again moves nothing.
+The curator reads only `mpd-tracker`'s `started`, `finished` and
+`interrupted`: until then, its playlists miss the plays from before.
 
 This command is short-lived: it goes once the machines have moved.
 

@@ -26,6 +26,22 @@
     "$pdbedit" "$@" -x -u "$user" >/dev/null 2>&1 || true
     printf '%s\n%s\n' "$password" "$password" | "$pdbedit" "$@" -a -t -u "$user" >/dev/null
   '';
+  # shairport-sync's configuration in the store holds this; when it starts,
+  # root puts NATS's password in, in a copy only shairport can read.
+  passwordPlaceholder = "@ROTATION_FM_NATS_PASSWORD@";
+  airplayPassword = pkgs.writeShellScript "rotation-fm-airplay-password" ''
+    set -eu
+    conf=$1 file=$2 out=$3 owner=$4
+    password=$(cat "$file")
+    password=''${password//\\/\\\\} # libconfig's string escapes: \ and \"
+    password=''${password//\"/\\\"}
+    text=$(cat "$conf")
+    umask 077
+    printf '%s\n' "''${text//${passwordPlaceholder}/"$password"}" > "$out.new"
+    chown "$owner" "$out.new"
+    mv "$out.new" "$out"
+  '';
+  airplayConf = "/run/shairport-sync/shairport-sync.conf";
 in {
   options.services.rotation-fm = {
     enable = mkEnableOption "Rotation FM: the user that runs it, NATS, and that user's MPD and beets";
@@ -89,7 +105,26 @@ in {
         description = "Open the share's port (445) in NixOS's firewall.";
       };
     };
-    airplay.enable = mkEnableOption "the AirPlay tracker (the home-manager module's `airplay.enable`); shairport-sync is set up by hand, see docs/airplay.md";
+    airplay = {
+      enable = mkEnableOption "an AirPlay speaker (shairport-sync) and the AirPlay tracker";
+      name = mkOption {
+        type = types.str;
+        default = builtins.fromJSON ''"Rotation\u00a0FM"'';
+        defaultText = lib.literalExpression ''"Rotation FM", with a no-break space'';
+        description = "The name in the AirPlay menu. It's also shairport-sync's MQTT client ID: NATS refuses spaces there, a no-break space looks the same.";
+      };
+      outputDevice = mkOption {
+        type = types.str;
+        default = "default";
+        example = "hw:CARD=Audio";
+        description = "The ALSA device AirPlay plays to: MPD's sound card.";
+      };
+      openFirewall = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Open AirPlay's ports (TCP 5000, UDP 6001-6011) in NixOS's firewall.";
+      };
+    };
     telegramBot = mkOption {
       type = types.attrsOf types.anything;
       default = {};
@@ -183,6 +218,40 @@ in {
         </service-group>
       '';
     })
+    (mkIf (cfg.enable && cfg.airplay.enable) {
+      services.shairport-sync = {
+        enable = true;
+        inherit (cfg.airplay) openFirewall;
+        arguments = "-c ${airplayConf}";
+        settings = {
+          general = {
+            inherit (cfg.airplay) name;
+            output_backend = "alsa";
+          };
+          alsa.output_device = cfg.airplay.outputDevice;
+          sessioncontrol = {
+            run_this_before_play_begins = "${pkgs.mpc}/bin/mpc -q --host=127.0.0.1 pause";
+            wait_for_completion = "yes"; # MPD lets go of the card before AirPlay takes it
+          };
+          metadata.enabled = "yes";
+          mqtt = {
+            enabled = "yes";
+            hostname = "127.0.0.1";
+            port = config.services.nats.settings.mqtt.port;
+            username = cfg.user;
+            password = passwordPlaceholder;
+            topic = "airplay";
+            publish_parsed = "yes";
+          };
+        };
+      };
+      systemd.services.shairport-sync = {
+        # It tries NATS once, at start.
+        after = ["nats.service"];
+        wants = ["nats.service"];
+        serviceConfig.ExecStartPre = ["+${airplayPassword} ${config.environment.etc."shairport-sync.conf".source} ${cfg.nats.passwordFile} ${airplayConf} ${config.services.shairport-sync.user}"];
+      };
+    })
     # Only with home-manager's NixOS module: without it, the assertion above says so.
     (lib.optionalAttrs (options ? home-manager) {
       home-manager.users.${cfg.user} = mkIf cfg.enable {
@@ -210,7 +279,8 @@ in {
               path = cfg.share.path;
               move = true;
             };
-          inherit (cfg) telegramBot airplay;
+          inherit (cfg) telegramBot;
+          airplay.enable = cfg.airplay.enable;
           events = {
             inherit (cfg) user;
             passwordFile = cfg.nats.passwordFile;

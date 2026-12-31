@@ -32,6 +32,7 @@ jobs:
           nix build --print-build-logs --keep-going \
             .#checks.x86_64-linux.events \
             .#checks.x86_64-linux.mpd-tracker \
+            .#checks.x86_64-linux.airplay-tracker \
             .#checks.x86_64-linux.curator \
             .#checks.x86_64-linux.librarian \
             .#checks.x86_64-linux.dj \

@@ -20,6 +20,7 @@ in
       python
       (command "rotation-fm-events" "rotation_fm.events")
       (command "mpd-tracker" "rotation_fm.mpd_tracker")
+      (command "airplay-tracker" "rotation_fm.airplay_tracker")
       (command "curator" "rotation_fm.curator")
       (command "librarian" "rotation_fm.librarian")
       (command "dj" "rotation_fm.dj")

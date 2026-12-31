@@ -75,6 +75,6 @@ gives that user's MPD and beets their defaults.
 
 The dev shell is provided by Nix (`flake.nix` / `shell.nix`, loaded via direnv
 `.envrc`): `nix develop` or `direnv allow`. It puts the folders in `packages/` on
-`PYTHONPATH` and provides the `mpd-tracker`, `curator`, `librarian`,
+`PYTHONPATH` and provides the `mpd-tracker`, `airplay-tracker`, `curator`, `librarian`,
 `dj`, `telegram-bot` and `rotation-fm-events` commands, plus `beet`, `mpd`,
 `mpc`, `nats-server` and `nats`.

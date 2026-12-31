@@ -1,0 +1,20 @@
+[project]
+name = "rotation-fm-airplay-tracker"
+license = "GPL-3.0-or-later"
+version = "0.1.0"
+description = "Follows what shairport-sync hears and records what played through AirPlay"
+requires-python = ">=3.12"
+dependencies = ["nats-py", "rotation-fm-events"]
+
+[project.scripts]
+airplay-tracker = "rotation_fm.airplay_tracker:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rotation_fm"]

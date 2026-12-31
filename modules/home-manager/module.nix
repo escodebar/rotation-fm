@@ -57,6 +57,7 @@
     curator = withConfig "curator" (lib.getExe pkgSet.curator);
     events = withConfig "rotation-fm-events" (lib.getExe pkgSet.events);
     mpd-tracker = withConfig "rotation-fm-mpd-tracker" (lib.getExe pkgSet.mpd-tracker);
+    airplay-tracker = withConfig "rotation-fm-airplay-tracker" (lib.getExe pkgSet.airplay-tracker);
     telegram-bot = withConfig "rotation-fm-telegram-bot" (lib.getExe pkgSet.telegram-bot);
   };
 
@@ -140,6 +141,8 @@ in {
       description = "Folders `librarian import` looks for new music in.";
     };
 
+    airplay.enable = mkEnableOption "the AirPlay tracker, recording what plays through AirPlay (shairport-sync publishing to NATS)";
+
     telegramBot = {
       enable = mkEnableOption "the Telegram bot";
       tokenFile = mkOption {
@@ -218,6 +221,14 @@ in {
           Wants = ["rotation-fm-events.service"];
         };
       };
+      rotation-fm-airplay-tracker = mkIf cfg.airplay.enable (
+        service "Rotation FM AirPlay tracker" commands.airplay-tracker {
+          Unit = {
+            After = ["rotation-fm-events.service"];
+            Wants = ["rotation-fm-events.service"];
+          };
+        }
+      );
       rotation-fm-telegram-bot = mkIf cfg.telegramBot.enable (
         service "Rotation FM Telegram bot" commands.telegram-bot {
           Unit.After = ["sops-nix.service" "rotation-fm-events.service"];

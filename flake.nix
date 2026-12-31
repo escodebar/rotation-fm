@@ -35,6 +35,7 @@
         packages = rec {
           events = pkgs.callPackage ./packages/events/package.nix {};
           mpd-tracker = pkgs.callPackage ./packages/mpd-tracker/package.nix {inherit events;};
+          airplay-tracker = pkgs.callPackage ./packages/airplay-tracker/package.nix {inherit events;};
           curator = pkgs.callPackage ./packages/curator/package.nix {inherit events;};
           librarian = pkgs.callPackage ./packages/librarian/package.nix {inherit events;};
           dj = pkgs.callPackage ./packages/dj/package.nix {

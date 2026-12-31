@@ -29,6 +29,7 @@
               passwordHash = "$2a$11$hash";
               passwordFile = "/run/secrets/rotation-fm/nats-password";
             };
+            airplay.enable = true;
             telegramBot = {
               enable = true;
               tokenFile = "/run/secrets/rotation-fm/telegram-token";
@@ -63,6 +64,7 @@ in
   assert expect "home-manager's state version" home.home.stateVersion "26.05";
   assert expect "the events' user" home.services.rotation-fm.events.user "rotation-fm";
   assert expect "the events' password" home.services.rotation-fm.events.passwordFile "/run/secrets/rotation-fm/nats-password";
+  assert lib.assertMsg (lib.hasInfix "rotation-fm-airplay-tracker" (toString home.systemd.user.services.rotation-fm-airplay-tracker.Service.ExecStart)) "the AirPlay tracker doesn't run";
   assert expect "the bot's token" home.services.rotation-fm.telegramBot.tokenFile "/run/secrets/rotation-fm/telegram-token";
   assert expect "the incoming folders" home.services.rotation-fm.incoming [
     {

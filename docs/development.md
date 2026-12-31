@@ -19,7 +19,7 @@
 Nix provides everything: `nix develop`, or `direnv allow` once (`.envrc`).
 The shell puts each component's folder on `PYTHONPATH` and provides:
 
-- the commands: `mpd-tracker`, `curator`, `librarian`, `dj`,
+- the commands: `mpd-tracker`, `airplay-tracker`, `curator`, `librarian`, `dj`,
   `telegram-bot`, `rotation-fm-events`;
 - the tools they use and test with: `beet`, `mpd`, `mpc`, `flac`, `ffmpeg`,
   `nats-server`, `nats`.
@@ -122,7 +122,7 @@ packages/              # one folder per component, each its own package
     package.nix        # the Nix package
     rotation_fm/curator/  # the code, in the rotation_fm namespace
     tests/
-  dj/  events/  librarian/  mpd-tracker/  telegram-bot/   # likewise
+  airplay-tracker/  dj/  events/  librarian/  mpd-tracker/  telegram-bot/   # likewise
 modules/
   nixos/               # the whole setup: the user, NATS, and the home-manager module
   home-manager/        # deploys it all for a user

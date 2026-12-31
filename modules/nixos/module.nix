@@ -89,6 +89,7 @@ in {
         description = "Open the share's port (445) in NixOS's firewall.";
       };
     };
+    airplay.enable = mkEnableOption "the AirPlay tracker (the home-manager module's `airplay.enable`); shairport-sync is set up by hand, see docs/airplay.md";
     telegramBot = mkOption {
       type = types.attrsOf types.anything;
       default = {};
@@ -209,7 +210,7 @@ in {
               path = cfg.share.path;
               move = true;
             };
-          inherit (cfg) telegramBot;
+          inherit (cfg) telegramBot airplay;
           events = {
             inherit (cfg) user;
             passwordFile = cfg.nats.passwordFile;

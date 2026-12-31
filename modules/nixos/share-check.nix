@@ -8,7 +8,7 @@
   nixosSystem,
   modules,
   samba,
-  flac,
+  util-linux,
 }: let
   machine = allow:
     (nixosSystem {
@@ -58,7 +58,7 @@ in
   assert lib.assertMsg (lib.hasInfix "<type>_smb._tcp</type>" local.services.avahi.extraServiceFiles.rotation-fm-share) "the share is not announced";
   assert expect "the firewall" local.networking.firewall.allowedTCPPorts [445];
   assert expect "the password, before Samba starts" local.systemd.services.samba-smbd.serviceConfig.ExecStartPre ["${passwordScript} rotation-fm /run/secrets/share-password"];
-    runCommand "rotation-fm-share" {nativeBuildInputs = [samba flac];} ''
+    runCommand "rotation-fm-share" {nativeBuildInputs = [samba util-linux];} ''
       bash ${./share-check.sh} ${smbConf local} ${smbConf elsewhere} ${passwordScript}
       touch $out
     ''

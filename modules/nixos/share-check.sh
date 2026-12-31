@@ -39,7 +39,9 @@ unprivileged "$elsewhere_conf" elsewhere
 mkdir -p "$work/incoming"
 
 printf 'the password' > "$work/password"
-"$password_script" "$me" "$work/password" -c "$work/local.conf"
+# As root, like the module runs it: smbpasswd adds users only as root. In a
+# user namespace, where this build's user is root.
+unshare --map-root-user "$password_script" "$me" "$work/password" -c "$work/local.conf"
 
 # smbd in its own process group: stopping, it signals its whole group. Its
 # port opens before it can serve: it says when it's ready (debug level 2).

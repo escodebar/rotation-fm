@@ -46,6 +46,7 @@ in
   assert expect "the user lingers" config.users.users.rotation-fm.linger true;
   assert expect "the user's groups" config.users.users.rotation-fm.extraGroups ["audio"];
   assert expect "NATS listens" config.services.nats.settings.host "127.0.0.1";
+  assert lib.assertMsg (lib.elem "natscli" (map lib.getName config.environment.systemPackages)) "the nats command is not installed";
   assert expect "NATS's MQTT" config.services.nats.settings.mqtt {
     host = "127.0.0.1";
     port = 1883;

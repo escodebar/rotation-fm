@@ -29,6 +29,7 @@ flowchart TB
     subgraph user["The rotation-fm user (home-manager)"]
         bot["telegram-bot<br/>(service)"]
         tracker["mpd-tracker<br/>(service)"]
+        airtracker["airplay-tracker<br/>(service, optional)"]
         dj["dj"]
         curator["curator"]
         librarian["librarian"]
@@ -65,7 +66,7 @@ flowchart TB
     sps -- plays --> card
     sps -- "pauses" --> mpd
     sps -- "what's playing<br/>(MQTT, airplay/…)" --> nats
-    tracker -. "listens (airplay.>)" .-> nats
+    airtracker -. "listens (airplay.>)" .-> nats
 
     dj -- "queue, play, skip, volume" --> mpd
     dj -- "runs: regenerate a playlist" --> curator
@@ -91,6 +92,7 @@ so the first stays readable:
 ```mermaid
 flowchart LR
     tracker["mpd-tracker<br/>started, finished, interrupted, ..."]
+    airtracker["airplay-tracker<br/>started, ended, paused, resumed"]
     dj["dj<br/>played, queued, skipped, ..."]
     curator["curator<br/>generated"]
     librarian["librarian<br/>imported, removed, put on hold, ..."]
@@ -100,6 +102,7 @@ flowchart LR
     nats[("NATS JetStream<br/>stream ROTATION_FM<br/>kept forever")]
 
     tracker -- MQTT --> nats
+    airtracker -- MQTT --> nats
     dj -- MQTT --> nats
     curator -- MQTT --> nats
     librarian -- MQTT --> nats
@@ -117,7 +120,8 @@ tracker's events. The rest is there for later analysis. See
 | Part              | MPD                    | Library (music, beets) | Incoming | Playlists | NATS                   | Telegram | Its own files |
 |-------------------|------------------------|------------------------|----------|-----------|------------------------|----------|---------------|
 | MPD               | —                      | reads the music        | —        | reads     | —                      | —        | its database and state |
-| mpd-tracker | follows                | —                      | —        | —         | publishes; listens to `airplay.>` | — | unsent events |
+| mpd-tracker       | follows                | —                      | —        | —         | publishes              | —        | unsent events |
+| airplay-tracker   | —                      | —                      | —        | —         | listens to `airplay.>`, publishes | — | unsent events |
 | dj                | controls               | —                      | —        | — (MPD loads them) | publishes     | —        | unsent events |
 | curator           | —                      | reads beets            | —        | writes    | reads, publishes       | —        | unsent events |
 | librarian         | tells it to rescan     | **changes** (through beets) | reads (moves with `=move`) | — | publishes | —   | pending albums, unsent events |

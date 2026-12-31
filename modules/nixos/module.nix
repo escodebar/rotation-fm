@@ -104,6 +104,8 @@ in {
         extraGroups = ["audio"]; # the sound card, without a session
       };
 
+      environment.systemPackages = [pkgs.natscli]; # nats: to look at the stream
+
       services.nats = {
         enable = true;
         jetstream = true; # the stream, in /var/lib/nats

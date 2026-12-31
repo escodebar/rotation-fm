@@ -80,7 +80,9 @@ device, which mixer), NATS's password, and checking that it runs.
   - beets, with the same music directory, the `musicbrainz` and `fetchart`
     plugins, and MPD's rescan after imports;
   - the home-manager module, with the incoming folders, NATS's user and
-    password, and the bot.
+    password, the bot, and the AirPlay tracker.
+- **`nats`**, NATS's command line, to look at the stream (see
+  [events](../../docs/events.md#reading-them)).
 - **The share**, if turned on: Samba, offering its incoming folder (see
   [the share](#the-share)).
 
@@ -142,6 +144,7 @@ All under `services.rotation-fm`:
 | `telegramBot.allowedUsers`     | `[]`: the admins' Telegram user ids                  |
 | `telegramBot.allowedUsersFile` | `null`: file with more admins                        |
 | `telegramBot.volumeRange`      | `null`: see the [home-manager module](../home-manager/README.md#options) |
+| `airplay.enable`               | `false`: the [AirPlay tracker](../../packages/airplay-tracker/README.md); shairport-sync is set up [by hand](../../docs/airplay.md#setting-it-up) for now |
 | `share.enable`                 | `false`: the [share](#the-share)                     |
 | `share.passwordFile`           | file with the share's password (required with it)    |
 | `share.path`                   | `"/var/lib/rotation-fm/incoming"`: the folder it offers |

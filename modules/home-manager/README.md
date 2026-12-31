@@ -251,6 +251,7 @@ sudo journalctl _UID=$(id -u rotation-fm) _SYSTEMD_USER_UNIT=rotation-fm-mpd-tra
 | `telegramBot.allowedUsers`          | `[]`: the admins' Telegram user ids; they let guests in |
 | `telegramBot.allowedUsersFile`      | `null`: file with more admins (e.g. from sops-nix)   |
 | `telegramBot.volumeRange`           | `null`: the range in dB of the card's control MPD turns, for the player's volume levels (see the [bot](../../packages/telegram-bot/README.md#the-player)) |
+| `airplay.enable`                    | `false`: run the [AirPlay tracker](../../packages/airplay-tracker/README.md), to record what plays through [AirPlay](../../docs/airplay.md) |
 
 Services: `rotation-fm-events` (makes the stream, waiting up to 2 minutes
 for NATS to answer, then exits), then, once it's done, `rotation-fm-mpd-tracker`

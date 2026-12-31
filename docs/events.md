@@ -14,7 +14,7 @@ the kind become dashes) and kept forever in the stream `ROTATION_FM`.
 ```bash
 nats sub 'rotation-fm.>'                          # live
 nats stream view ROTATION_FM                      # everything so far
-nats sub 'rotation-fm.mpd-tracker.>' --all  # all of one app's
+nats sub 'rotation-fm.mpd-tracker.>' --all       # all of one app's
 ```
 
 Every event has `time` (UTC), `utc_offset`, `app`, `kind`, `result` (`done`,
@@ -43,19 +43,20 @@ library.
 | `changed volume` | the volume changed, by anyone     | `from`, `to` (percent)          |
 | `lost MPD`, `found MPD` | MPD went away, came back (also at start) | between them nothing was recorded |
 
-### AirPlay
+## What played through AirPlay
 
-Also from the MPD tracker, when the machine is an
-[AirPlay speaker](airplay.md): `via` `airplay`, `who` the phone's name. The
-details are what the app sent (`title`, `artist`, `album`, `genre`), not a
-file. The curator counts only `via` `mpd`.
+From the [AirPlay tracker](../packages/airplay-tracker/README.md), when the
+machine is an [AirPlay speaker](airplay.md): `via` `airplay`, `who`
+`airplay:<device id>` and `who_name` the phone's name. The details are what
+the app sent (`title`, `artist`, `album`, `genre`), not a file. The curator
+doesn't read them.
 
-| Kind     | When                                 | Also                               |
-|----------|--------------------------------------|------------------------------------|
-| `start`  | a song starts playing                |                                    |
-| `end`    | a song stops playing, ended or skipped | `listened` (seconds); `reason`: `another song`, `stopped` |
-| `pause`  | paused                               |                                    |
-| `resume` | playing again                        | `paused` (seconds)                 |
+| Kind      | When                                   | Also                               |
+|-----------|----------------------------------------|------------------------------------|
+| `started` | a song starts playing                  |                                    |
+| `ended`   | a song stops playing, ended or skipped | `listened` (seconds); `reason`: `another song`, `stopped` |
+| `paused`  | paused                                 |                                    |
+| `resumed` | playing again                          | `paused` (seconds)                 |
 
 ## What people asked for
 

@@ -5,8 +5,9 @@ MPD's player state and publishes what was played as [events](../events/README.md
 (`app` `mpd-tracker`, `who` and `via` `mpd`), with the track's file,
 MusicBrainz id, length and how much of it was heard in their details. It was
 called the listening tracker (`listening-tracker`); its events moved to the
-new name with [`rotation-fm-events rename`](../events/README.md#renaming-an-application). It also
-records what plays through [AirPlay](#airplay).
+new name with [`rotation-fm-events rename`](../events/README.md#renaming-an-application). What plays
+through [AirPlay](../../docs/airplay.md) passes MPD by: the
+[AirPlay tracker](../airplay-tracker/README.md) records it.
 
 ## Behavior
 
@@ -32,26 +33,6 @@ records what plays through [AirPlay](#airplay).
 
 Every event carries the local time with its offset from UTC, so a Friday
 night stays a Friday night.
-
-## AirPlay
-
-When the machine is also an [AirPlay speaker](../../docs/airplay.md),
-shairport-sync publishes what the phone's app sends to NATS (subjects
-`airplay.>`); the tracker listens there and records it, `via` `airplay`, `who`
-the phone's name ("Joe's iPhone"). There's no file: the details are what the
-app sent, `title`, `artist`, `album` and `genre`, each only if it was sent.
-
-- A song that starts playing: `start`.
-- A song that stops playing: `end`, with how long it played (`listened`,
-  seconds) and why (`reason`): `another song` started, or playback was
-  `stopped`. Not `finish` or `interrupt`: AirPlay doesn't pass on a song's
-  length, so the tracker can't tell a song that ended from one skipped.
-- Pausing and playing again: `pause` and `resume`, with how long it was
-  paused (`paused`, seconds).
-- Time spent paused doesn't count as listened.
-
-While NATS is away, nothing from AirPlay reaches the tracker, so nothing is
-recorded; MPD's plays are still recorded and wait.
 
 ## Running it
 

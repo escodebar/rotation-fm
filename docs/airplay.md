@@ -3,7 +3,7 @@
 The machine can also be an AirPlay speaker: an iPhone, iPad or Mac plays to
 it from any app (Apple Music, Spotify, a podcast) through the same sound
 card as MPD. What the app says is playing (title, artist, album) is recorded
-like MPD's plays, by the [MPD tracker](../packages/mpd-tracker/README.md#airplay).
+like MPD's plays, by the [AirPlay tracker](../packages/airplay-tracker/README.md).
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
         mpd["MPD"]
         card["sound card"]
         nats[("NATS")]
-        tracker["mpd-tracker"]
+        tracker["airplay-tracker"]
     end
     phone -- "AirPlay: sound,<br/>title, artist, album" --> sps
     sps -- plays --> card
@@ -21,7 +21,7 @@ flowchart LR
     sps -- "before playing: pause" --> mpd
     sps -- "MQTT: airplay/…<br/>(not kept)" --> nats
     nats -. "airplay.>" .-> tracker
-    tracker -- "start, finish, …<br/>via airplay" --> nats
+    tracker -- "started, ended, …<br/>via airplay" --> nats
 ```
 
 - **[shairport-sync](https://github.com/mikebrady/shairport-sync)** receives
@@ -29,15 +29,15 @@ flowchart LR
   which lets go of the card while paused. While AirPlay plays, MPD can't.
 - It publishes what the app sends to NATS over MQTT, under the topic
   `airplay` (NATS subjects `airplay.title`, `airplay.artist`, ...). Those
-  messages aren't events and aren't kept: only the MPD tracker
-  listens, and records them as [events](events.md#airplay), into the one
-  stream like everything else.
+  messages aren't events and aren't kept: only the AirPlay tracker
+  listens, and records them as [events](events.md#what-played-through-airplay),
+  into the one stream like everything else.
 - It is AirPlay 1: lossless, and every Apple device plays to it. The phone
   can't control MPD's music, and the machine can't control the phone's.
 
 ## Setting it up
 
-For now it's set up by hand, in the NixOS configuration, next to the
+For now shairport-sync is set up by hand, in the NixOS configuration, next to the
 [NixOS module](../modules/nixos/README.md). It logs in to NATS like the
 other programs. The password goes in with a
 [sops-nix template](https://github.com/Mic92/sops-nix#templates): the
@@ -77,6 +77,12 @@ configuration in the Nix store holds a placeholder, and the real file, in
 }
 ```
 
+And the AirPlay tracker, with the [NixOS module](../modules/nixos/README.md):
+
+```nix
+services.rotation-fm.airplay.enable = true;
+```
+
 Then, on the phone: Control Center → the AirPlay button → Rotation FM.
 
 The machine needs avahi to be found; shairport-sync's module turns it on.
@@ -85,6 +91,6 @@ The machine needs avahi to be found; shairport-sync's module turns it on.
 
 ```bash
 nats sub 'airplay.>'                                  # what shairport-sync hears
-nats sub 'rotation-fm.mpd-tracker.>'            # what's recorded
+nats sub 'rotation-fm.airplay-tracker.>'              # what's recorded
 journalctl -u shairport-sync -f
 ```

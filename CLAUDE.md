@@ -40,8 +40,8 @@ Decisions so far:
 - Playback is recorded at the server (MPD; shairport-sync for AirPlay),
   never in a client. Only Rotation FM's applications publish events:
   shairport-sync publishes what it hears to NATS outside the stream, and the
-  MPD tracker records it.
-- The MPD tracker publishes raw track events; album plays and skips
+  AirPlay tracker records it. Each tracker follows one source.
+- The trackers publish raw track events; album plays and skips
   are derived when the curator reads them, from the definitions in
   `packages/curator/README.md`.
 - Components talk through MPD, the beets library and the event stream.

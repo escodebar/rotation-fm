@@ -53,7 +53,8 @@ buy it on vinyl.
 
 - **MPD** plays the music; any client can control it.
 - The **MPD tracker** follows MPD and publishes what was played, track
-  by track.
+  by track. The **AirPlay tracker** does the same for what plays through
+  [AirPlay](docs/airplay.md), if the machine is an AirPlay speaker.
 - Every component publishes what happened as [events](packages/events/README.md) to
   **NATS**, which keeps them all in one stream.
 - The **curator** reads the albums from the library and what was played from
@@ -73,6 +74,7 @@ command line, the [Telegram bot](packages/telegram-bot/README.md) from your phon
 | [MPD](docs/mpd.md)                         | the music server, and how it's set up            |
 | [AirPlay](docs/airplay.md)                 | playing from an iPhone or Mac, and recording it  |
 | [mpd-tracker](packages/mpd-tracker/README.md) | follows MPD, publishes what was played      |
+| [airplay-tracker](packages/airplay-tracker/README.md) | follows AirPlay, publishes what was played |
 | [events](packages/events/README.md)                 | publishing to NATS and reading the stream back   |
 | [curator](packages/curator/README.md)               | makes the playlists, and defines them            |
 | [librarian](packages/librarian/README.md)           | imports new music, keeps the library sound and tidy |

@@ -156,6 +156,7 @@ All under `services.rotation-fm`:
 | `airplay.enable`               | `false`: an [AirPlay](../../docs/airplay.md) speaker (shairport-sync) and the [AirPlay tracker](../../packages/airplay-tracker/README.md) |
 | `airplay.name`                 | `"Rotation FM"` (with a no-break space): in the AirPlay menu |
 | `airplay.outputDevice`         | `"default"`: the ALSA device it plays to, MPD's sound card (`"hw:CARD=Audio"`) |
+| `airplay.version`              | `1`: AirPlay 1, or `2` (with nqptp, see [AirPlay 2](../../docs/airplay.md#airplay-2)) |
 | `airplay.openFirewall`         | `true`: open AirPlay's ports in NixOS's firewall      |
 | `share.enable`                 | `false`: the [share](#the-share)                     |
 | `share.passwordFile`           | file with the share's password (required with it)    |

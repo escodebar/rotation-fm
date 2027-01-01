@@ -98,8 +98,8 @@ What it takes:
   fly). NixOS's firewall opens them on every network the machine is on.
 - A bit more memory and CPU: a Raspberry Pi 3 or better.
 
-The AirPlay tracker was made from what AirPlay 1 sends; with AirPlay 2 the
-messages may come in another order, and the tracker may need adjusting.
+AirPlay 2 also says which device plays, with its name: the AirPlay
+tracker records both (AirPlay 1 gives only an id).
 
 ## Checking it
 

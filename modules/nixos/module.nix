@@ -119,10 +119,15 @@ in {
         example = "hw:CARD=Audio";
         description = "The ALSA device AirPlay plays to: MPD's sound card.";
       };
+      version = mkOption {
+        type = types.enum [1 2];
+        default = 1;
+        description = "AirPlay 1, or AirPlay 2 (several speakers in sync, the Home app; needs nqptp on UDP 319-320 and more open ports).";
+      };
       openFirewall = mkOption {
         type = types.bool;
         default = true;
-        description = "Open AirPlay's ports (TCP 5000, UDP 6001-6011) in NixOS's firewall.";
+        description = "Open AirPlay's ports in NixOS's firewall (AirPlay 1: TCP 5000, UDP 6001-6011; AirPlay 2 adds TCP 7000, UDP 319-320 and 6000-6009, and TCP and UDP 32768-60999).";
       };
     };
     telegramBot = mkOption {
@@ -222,6 +227,7 @@ in {
       services.shairport-sync = {
         enable = true;
         inherit (cfg.airplay) openFirewall;
+        package = mkIf (cfg.airplay.version == 2) pkgs.shairport-sync-airplay2;
         arguments = "-c ${airplayConf}";
         settings = {
           general = {
@@ -250,6 +256,38 @@ in {
         after = ["nats.service"];
         wants = ["nats.service"];
         serviceConfig.ExecStartPre = ["+${airplayPassword} ${config.environment.etc."shairport-sync.conf".source} ${cfg.nats.passwordFile} ${airplayConf} ${config.services.shairport-sync.user}"];
+      };
+    })
+    (mkIf (cfg.enable && cfg.airplay.enable && cfg.airplay.version == 2) {
+      # AirPlay 2's clock: its own unit, from the package.
+      systemd.packages = [pkgs.nqptp];
+      systemd.services.nqptp.wantedBy = ["multi-user.target"];
+      systemd.services.shairport-sync = {
+        after = ["nqptp.service"];
+        wants = ["nqptp.service"];
+      };
+      networking.firewall = mkIf cfg.airplay.openFirewall {
+        allowedTCPPorts = [7000];
+        allowedTCPPortRanges = [
+          {
+            from = 32768;
+            to = 60999;
+          }
+        ];
+        allowedUDPPortRanges = [
+          {
+            from = 319;
+            to = 320;
+          }
+          {
+            from = 6000;
+            to = 6009;
+          }
+          {
+            from = 32768;
+            to = 60999;
+          }
+        ];
       };
     })
     # Only with home-manager's NixOS module: without it, the assertion above says so.

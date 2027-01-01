@@ -1,4 +1,4 @@
-"""shairport-sync's messages, as an iPhone makes them, read as songs.
+"""AirPlay 1: shairport-sync's messages, as an iPhone makes them, read as songs.
 
 The sequences follow what was seen from a real iPhone (see the README):
 each song's block twice, the previous song's block once more before the
@@ -7,7 +7,7 @@ next, and a pause ending the stream.
 
 from datetime import datetime, timedelta, timezone
 
-from rotation_fm.airplay_tracker import Tracker
+from rotation_fm.airplay_tracker import AirPlay1
 
 ZURICH = timezone(timedelta(hours=1))
 
@@ -16,7 +16,7 @@ class Phone:
     """Plays to the speaker; returns what the tracker made of it."""
 
     def __init__(self, dacp_id="7F6C7ECAC38A4C50"):
-        self.tracker = Tracker()
+        self.tracker = AirPlay1()
         self.time = datetime(2026, 12, 31, 23, 0, tzinfo=ZURICH)
         self.dacp_id = dacp_id
         self.events = []
@@ -112,7 +112,7 @@ def test_no_song_ends_the_one_playing():
     assert phone.events[1]["details"]["reason"] == "stopped"
 
 
-def test_a_paused_song_followed_by_another_ended_when_it_was_paused():
+def test_a_paused_song_followed_by_another_just_ended_when_it_was_paused():
     phone = Phone()
     phone.connect()
     phone.song("AAAA", "The Upsetter")
@@ -124,10 +124,9 @@ def test_a_paused_song_followed_by_another_ended_when_it_was_paused():
     phone.song("BBBB", "Love Letters")
 
     assert phone.seen() == [("started", "The Upsetter", None, None),
-                            ("paused", "The Upsetter", None, None),
                             ("ended", "The Upsetter", 60.0, None),
                             ("started", "Love Letters", None, None)]
-    ended = phone.events[2]
+    ended = phone.events[1]
     assert (ended["time"], ended["details"]["reason"]) == (paused_at, "stopped")
 
 
@@ -147,3 +146,26 @@ def test_empty_fields_are_left_out():
     phone.block("AAAA", "The Upsetter")
 
     assert phone.events[0]["details"] == {"title": "The Upsetter"}
+
+
+def test_each_event_has_no_name():
+    phone = Phone()
+    phone.connect()
+    phone.song("AAAA", "The Upsetter")
+
+    assert phone.events[0]["who_name"] is None
+
+
+def test_another_device_ends_a_paused_song():
+    phone = Phone(dacp_id="7F6C7ECAC38A4C50")
+    phone.connect()
+    phone.song("AAAA", "The Upsetter")
+    phone.wait(60)
+    phone.stop_stream()
+    paused_at = phone.time
+    phone.wait(30)
+    phone.dacp_id = "80CD21E46B3CCC4B"  # a Mac, with its sound
+    phone.connect()
+
+    assert phone.seen() == [("started", "The Upsetter", None, None), ("ended", "The Upsetter", 60.0, None)]
+    assert phone.events[1]["time"] == paused_at

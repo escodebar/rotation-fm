@@ -141,7 +141,14 @@ in {
       description = "Folders `librarian import` looks for new music in.";
     };
 
-    airplay.enable = mkEnableOption "the AirPlay tracker, recording what plays through AirPlay (shairport-sync publishing to NATS)";
+    airplay = {
+      enable = mkEnableOption "the AirPlay tracker, recording what plays through AirPlay (shairport-sync publishing to NATS)";
+      version = mkOption {
+        type = types.enum [1 2];
+        default = 1;
+        description = "The AirPlay version shairport-sync runs: the tracker reads its messages accordingly.";
+      };
+    };
 
     telegramBot = {
       enable = mkEnableOption "the Telegram bot";
@@ -223,6 +230,7 @@ in {
       };
       rotation-fm-airplay-tracker = mkIf cfg.airplay.enable (
         service "Rotation FM AirPlay tracker" commands.airplay-tracker {
+          Service.ExecStart = "${lib.getExe commands.airplay-tracker} --airplay ${toString cfg.airplay.version}";
           Unit = {
             After = ["rotation-fm-events.service"];
             Wants = ["rotation-fm-events.service"];

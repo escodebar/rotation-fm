@@ -318,7 +318,7 @@ in {
               move = true;
             };
           inherit (cfg) telegramBot;
-          airplay.enable = cfg.airplay.enable;
+          airplay = {inherit (cfg.airplay) enable version;};
           events = {
             inherit (cfg) user;
             passwordFile = cfg.nats.passwordFile;

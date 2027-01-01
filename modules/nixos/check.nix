@@ -74,7 +74,8 @@ in
   assert expect "home-manager's state version" home.home.stateVersion "26.05";
   assert expect "the events' user" home.services.rotation-fm.events.user "rotation-fm";
   assert expect "the events' password" home.services.rotation-fm.events.passwordFile "/run/secrets/rotation-fm/nats-password";
-  assert lib.assertMsg (lib.hasInfix "rotation-fm-airplay-tracker" (toString home.systemd.user.services.rotation-fm-airplay-tracker.Service.ExecStart)) "the AirPlay tracker doesn't run";
+  assert lib.assertMsg (lib.hasInfix "rotation-fm-airplay-tracker --airplay 1" (toString home.systemd.user.services.rotation-fm-airplay-tracker.Service.ExecStart)) "the AirPlay tracker doesn't read AirPlay 1";
+  assert lib.assertMsg (lib.hasInfix "rotation-fm-airplay-tracker --airplay 2" (toString airplay2.home-manager.users.rotation-fm.systemd.user.services.rotation-fm-airplay-tracker.Service.ExecStart)) "the AirPlay tracker doesn't read AirPlay 2";
   assert expect "shairport-sync" config.services.shairport-sync.enable true;
   assert expect "the AirPlay name, NATS's client ID: a no-break space" sps.general.name (builtins.fromJSON ''"Rotation\u00a0FM"'');
   assert expect "the sound card" sps.alsa.output_device "hw:CARD=Audio";

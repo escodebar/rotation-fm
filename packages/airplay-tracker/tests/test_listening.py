@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import paho.mqtt.client as mqtt
 import pytest
 
-from rotation_fm.airplay_tracker import follow
+from rotation_fm.airplay_tracker import READERS, follow
 from rotation_fm.events import Broker as Where, Events
 from rotation_fm.events.testing import Broker
 
@@ -21,15 +21,21 @@ def broker(tmp_path_factory):
         yield broker
 
 
+@pytest.fixture(params=[1, 2], ids=["AirPlay 1", "AirPlay 2"])
+def version(request):
+    return request.param
+
+
 @pytest.fixture
-def tracker(tmp_path, broker):
+def tracker(tmp_path, broker, version):
     """The tracker, listening, in a thread of its own."""
+    broker.empty()
     events = Events("airplay-tracker", environ={**broker.environ, "AIRPLAY_TRACKER_STATE": str(tmp_path)})
     loop, ready = asyncio.new_event_loop(), threading.Event()
 
     async def run():
         listening = asyncio.Event()
-        task = asyncio.ensure_future(follow(Where.from_environ(broker.environ), events, ready=listening))
+        task = asyncio.ensure_future(follow(Where.from_environ(broker.environ), events, READERS[version](), ready=listening))
         await listening.wait()
         ready.set()
         try:
@@ -58,23 +64,33 @@ def shairport_sync(broker, messages):
     client.disconnect()
 
 
-def block(track_id, title):
-    return [("track_id", track_id), ("album", "Love Letters"), ("artist", "Metronomy"),
-            ("genre", "--"), ("title", title)]
+def block(version, track_id, title):
+    if version == 1:
+        return [("track_id", track_id), ("album", "Love Letters"), ("artist", "Metronomy"),
+                ("genre", "--"), ("title", title)]
+    return [("album", "Love Letters" if title != "--" else "--"), ("title", title),
+            ("artist", "Metronomy" if title != "--" else "--")]
 
 
-def test_a_song_played_from_a_phone_is_recorded(broker, tracker):
-    shairport_sync(broker, [("dacp_id", "7F6C7ECAC38A4C50"), ("play_start", "--")]
-                   + block("AAAA", "The Upsetter") * 2)
+def who(version):
+    if version == 1:
+        return [("dacp_id", "7F6C7ECAC38A4C50")], ("airplay:7F6C7ECAC38A4C50", None)
+    return [("client_name", "Joe's iPhone"), ("client_device_id", "92:03:F7:2C:22:F9")], (
+        "airplay:92:03:F7:2C:22:F9", "Joe's iPhone")
+
+
+def test_a_song_played_from_a_phone_is_recorded(broker, tracker, version):
+    device, (who_id, who_name) = who(version)
+    shairport_sync(broker, [("play_start", "--")] + device + block(version, "AAAA", "The Upsetter") * 2)
     time.sleep(1)
-    shairport_sync(broker, block("0000000000000000", "--") + [("play_end", "--")])
+    shairport_sync(broker, block(version, "0000000000000000", "--") + [("play_end", "--")])
 
     deadline = time.monotonic() + 10
     while len(recorded := broker.read("airplay-tracker")) < 2 and time.monotonic() < deadline:
         time.sleep(0.2)
     started, ended = recorded
     assert (started["kind"], started["who"], started["who_name"], started["via"]) == (
-        "started", "airplay:7F6C7ECAC38A4C50", None, "airplay")
+        "started", who_id, who_name, "airplay")
     assert started["details"] == {"title": "The Upsetter", "artist": "Metronomy", "album": "Love Letters"}
     assert (ended["kind"], ended["details"]["reason"]) == ("ended", "stopped")
     assert ended["details"]["listened"] >= 1.0
